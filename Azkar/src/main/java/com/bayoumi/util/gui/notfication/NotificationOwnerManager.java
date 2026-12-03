@@ -32,11 +32,4 @@ public final class NotificationOwnerManager {
         }
         return ownerStage;
     }
-
-    public static void dispose() {
-        if (ownerStage != null) {
-            ownerStage.close();
-            ownerStage = null;
-        }
-    }
 }

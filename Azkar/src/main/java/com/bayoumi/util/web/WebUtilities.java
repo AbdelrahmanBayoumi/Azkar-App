@@ -41,24 +41,23 @@ public class WebUtilities {
                 .header("Accept", "application/vnd.github.v3+json")
                 .asString();
 
-        return extractLatestVersion(response.getStatus(), response.getBody());
+        final String tagName = extractLatestVersion(response.getStatus(), response.getBody());
+        if (tagName != null) {
+            Logger.debug("[WebUtilities] getLatestVersion: " + tagName);
+        } else {
+            Logger.debug("[WebUtilities] getLatestVersion skipped: HTTP " + response.getStatus());
+        }
+        return tagName;
     }
 
     static String extractLatestVersion(int statusCode, String body) {
-        if (statusCode != 200) {
-            Logger.debug("[WebUtilities] getLatestVersion skipped: HTTP " + statusCode);
-            return null;
-        }
-        if (body == null || !body.trim().startsWith("[")) {
-            Logger.debug("[WebUtilities] getLatestVersion skipped: non-array response");
+        if (statusCode != 200 || body == null || !body.trim().startsWith("[")) {
             return null;
         }
         try {
             final JSONArray releases = new JSONArray(body);
             if (!releases.isEmpty()) {
-                final String tagName = releases.getJSONObject(0).getString("tag_name");
-                Logger.debug("[WebUtilities] getLatestVersion: " + tagName);
-                return tagName;
+                return releases.getJSONObject(0).getString("tag_name");
             }
         } catch (Exception e) {
             Logger.error("Failed to parse releases res.body:" + body, e, WebUtilities.class.getName() + ".getLatestVersion()");
