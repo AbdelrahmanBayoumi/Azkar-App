@@ -41,15 +41,28 @@ public class WebUtilities {
                 .header("Accept", "application/vnd.github.v3+json")
                 .asString();
 
+        return extractLatestVersion(response.getStatus(), response.getBody());
+    }
+
+    static String extractLatestVersion(int statusCode, String body) {
+        if (statusCode != 200) {
+            Logger.debug("[WebUtilities] getLatestVersion skipped: HTTP " + statusCode);
+            return null;
+        }
+        if (body == null || !body.trim().startsWith("[")) {
+            Logger.debug("[WebUtilities] getLatestVersion skipped: non-array response");
+            return null;
+        }
         try {
-            final JSONArray releases = new JSONArray(response.getBody());
+            final JSONArray releases = new JSONArray(body);
             if (!releases.isEmpty()) {
-                Logger.debug("[WebUtilities] getLatestVersion: " + releases.getJSONObject(0).getString("tag_name"));
-                return releases.getJSONObject(0).getString("tag_name");
+                final String tagName = releases.getJSONObject(0).getString("tag_name");
+                Logger.debug("[WebUtilities] getLatestVersion: " + tagName);
+                return tagName;
             }
         } catch (Exception e) {
-            Logger.error("Failed to parse releases res.body:" + response.getBody(), e, WebUtilities.class.getName() + ".getLatestVersion()");
+            Logger.error("Failed to parse releases res.body:" + body, e, WebUtilities.class.getName() + ".getLatestVersion()");
         }
-        throw new UnirestException("No releases found for the repository.");
+        return null;
     }
 }
