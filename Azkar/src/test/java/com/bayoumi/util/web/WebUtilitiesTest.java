@@ -33,4 +33,17 @@ public class WebUtilitiesTest {
         String body = "\uFEFF  \n [{\"tag_name\":\"v1.3.0\"}] ";
         assertEquals("v1.3.0", WebUtilities.extractLatestVersion(200, body));
     }
+
+    @Test
+    public void extractLatestVersion_returnsNullOnMalformedJson() {
+        assertNull(WebUtilities.extractLatestVersion(200, "[{\"tag_name\":\"v1.3.0\""));
+        assertNull(WebUtilities.extractLatestVersion(200, "[\"v1.3.0\"]"));
+        assertNull(WebUtilities.extractLatestVersion(200, "[{\"tag_name\":}]"));
+    }
+
+    @Test
+    public void extractLatestVersion_returnsNullWhenTagNameIsMissingOrNull() {
+        assertNull(WebUtilities.extractLatestVersion(200, "[{\"name\":\"release\"}]"));
+        assertNull(WebUtilities.extractLatestVersion(200, "[{\"tag_name\":null}]"));
+    }
 }
