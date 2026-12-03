@@ -36,7 +36,7 @@ public class WebUtilities {
     }
 
 
-    public static String getLatestVersion(String repoURL) throws UnirestException {
+    public static String getLatestVersion(String repoURL) {
         HttpResponse<String> response = Unirest.get(repoURL)
                 .header("Accept", "application/vnd.github.v3+json")
                 .asString();
@@ -51,16 +51,21 @@ public class WebUtilities {
     }
 
     static String extractLatestVersion(int statusCode, String body) {
-        if (statusCode != 200 || body == null || !body.trim().startsWith("[")) {
+        if (statusCode != 200 || body == null) {
+            return null;
+        }
+        String normalized = body.startsWith("\uFEFF") ? body.substring(1).trim() : body.trim();
+        if (!normalized.startsWith("[")) {
             return null;
         }
         try {
-            final JSONArray releases = new JSONArray(body);
+            final JSONArray releases = new JSONArray(normalized);
             if (!releases.isEmpty()) {
                 return releases.getJSONObject(0).getString("tag_name");
             }
         } catch (Exception e) {
-            Logger.error("Failed to parse releases res.body:" + body, e, WebUtilities.class.getName() + ".getLatestVersion()");
+            String preview = normalized.length() > 200 ? normalized.substring(0, 200) + "..." : normalized;
+            Logger.error("Failed to parse releases res.body:" + preview, e, WebUtilities.class.getName() + ".getLatestVersion()");
         }
         return null;
     }

@@ -27,4 +27,10 @@ public class WebUtilitiesTest {
         assertNull(WebUtilities.extractLatestVersion(200, "[]"));
         assertNull(WebUtilities.extractLatestVersion(200, null));
     }
+
+    @Test
+    public void extractLatestVersion_handlesUtf8BomAndWhitespace() {
+        String body = "\uFEFF  \n [{\"tag_name\":\"v1.3.0\"}] ";
+        assertEquals("v1.3.0", WebUtilities.extractLatestVersion(200, body));
+    }
 }
