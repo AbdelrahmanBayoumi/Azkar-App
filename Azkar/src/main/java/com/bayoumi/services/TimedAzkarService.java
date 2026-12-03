@@ -14,7 +14,6 @@ import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.WebUtilities;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -25,7 +24,9 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 public class TimedAzkarService {
@@ -86,16 +87,40 @@ public class TimedAzkarService {
         Files.createDirectories(targetDir);
         final Path stagingDir = Files.createTempDirectory(targetDir, ".azkar-download-");
         try {
-            for (String locale : locales) {
-                final Path stagedFile = stagingDir.resolve(locale + ".json");
-                downloader.download(releaseFileUrl(version, locale), stagedFile);
-                validateReleaseFile(stagedFile, locale);
+            downloadAndValidateReleaseFiles(version, stagingDir, locales, downloader);
+            replaceReleaseFiles(stagingDir, targetDir, locales);
+        } finally {
+            deleteRecursively(stagingDir);
+        }
+    }
+
+    private static void downloadAndValidateReleaseFiles(String version, Path stagingDir, List<String> locales,
+                                                        ReleaseFileDownloader downloader) throws Exception {
+        for (String locale : locales) {
+            final Path stagedFile = stagingDir.resolve(locale + ".json");
+            downloader.download(releaseFileUrl(version, locale), stagedFile);
+            validateReleaseFile(stagedFile, locale);
+        }
+    }
+
+    private static void replaceReleaseFiles(Path stagingDir, Path targetDir, List<String> locales) throws IOException {
+        final Map<Path, byte[]> previousFiles = new HashMap<>();
+        final List<Path> absentTargets = new ArrayList<>();
+        for (String locale : locales) {
+            final Path target = targetDir.resolve(locale + ".json");
+            if (Files.isRegularFile(target)) {
+                previousFiles.put(target, Files.readAllBytes(target));
+            } else if (!Files.exists(target)) {
+                absentTargets.add(target);
             }
+        }
+        try {
             for (String locale : locales) {
                 moveReplacing(stagingDir.resolve(locale + ".json"), targetDir.resolve(locale + ".json"));
             }
-        } finally {
-            deleteRecursively(stagingDir);
+        } catch (IOException ex) {
+            restorePreviousFiles(previousFiles, absentTargets);
+            throw ex;
         }
     }
 
@@ -115,9 +140,31 @@ public class TimedAzkarService {
         if (!Files.isRegularFile(file) || Files.size(file) == 0) {
             throw new IOException("Downloaded release file is missing or empty: " + locale + ".json");
         }
-        final JsonNode root = new ObjectMapper().readTree(file.toFile());
-        if (root == null || !root.isArray()) {
+        final TimedZekrDTO[] entries = new ObjectMapper().readValue(file.toFile(), TimedZekrDTO[].class);
+        if (entries == null) {
             throw new IOException("Downloaded release file is not a JSON array: " + locale + ".json");
+        }
+        for (TimedZekrDTO entry : entries) {
+            if (entry == null) {
+                throw new IOException("Downloaded release file contains a null entry: " + locale + ".json");
+            }
+        }
+    }
+
+    private static void restorePreviousFiles(Map<Path, byte[]> previousFiles, List<Path> absentTargets) {
+        for (Map.Entry<Path, byte[]> previous : previousFiles.entrySet()) {
+            try {
+                Files.write(previous.getKey(), previous.getValue());
+            } catch (IOException ex) {
+                Logger.error("Failed to restore previous release file: " + previous.getKey(), ex, TimedAzkarService.class.getName() + ".restorePreviousFiles()");
+            }
+        }
+        for (Path target : absentTargets) {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ex) {
+                Logger.error("Failed to remove partially installed release file: " + target, ex, TimedAzkarService.class.getName() + ".restorePreviousFiles()");
+            }
         }
     }
 

@@ -25,33 +25,33 @@ public class TimedAzkarServiceTest {
     @Test
     public void downloadAndReplaceReleaseFiles_replacesAllFilesAfterSuccessfulDownloads() throws Exception {
         Path targetDir = tempFolder.newFolder("azkar").toPath();
-        write(targetDir.resolve("ar.json"), "[\"old-ar\"]");
-        write(targetDir.resolve("en.json"), "[\"old-en\"]");
+        write(targetDir.resolve("ar.json"), "[{\"content\":\"old-ar\"}]");
+        write(targetDir.resolve("en.json"), "[{\"content\":\"old-en\"}]");
         List<String> requestedUrls = new ArrayList<>();
 
         TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
             requestedUrls.add(url);
-            write(destination, "[\"new-" + destination.getFileName() + "\"]");
+            write(destination, "[{\"content\":\"new-" + destination.getFileName() + "\"}]");
         });
 
         Assert.assertEquals(Arrays.asList(
                 "https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB/releases/download/1.3.0/ar.json",
                 "https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB/releases/download/1.3.0/en.json"), requestedUrls);
-        Assert.assertEquals("[\"new-ar.json\"]", read(targetDir.resolve("ar.json")));
-        Assert.assertEquals("[\"new-en.json\"]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("[{\"content\":\"new-ar.json\"}]", read(targetDir.resolve("ar.json")));
+        Assert.assertEquals("[{\"content\":\"new-en.json\"}]", read(targetDir.resolve("en.json")));
         Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
     }
 
     @Test
     public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenDownloadFails() throws Exception {
         Path targetDir = tempFolder.newFolder("azkar").toPath();
-        write(targetDir.resolve("ar.json"), "[\"old-ar\"]");
-        write(targetDir.resolve("en.json"), "[\"old-en\"]");
+        write(targetDir.resolve("ar.json"), "[{\"content\":\"old-ar\"}]");
+        write(targetDir.resolve("en.json"), "[{\"content\":\"old-en\"}]");
 
         try {
             TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
                 if (destination.getFileName().toString().startsWith("ar")) {
-                    write(destination, "[\"new-ar\"]");
+                    write(destination, "[{\"content\":\"new-ar\"}]");
                     return;
                 }
                 throw new IOException("simulated download failure");
@@ -61,16 +61,16 @@ public class TimedAzkarServiceTest {
             // Expected: the caller must see the failure.
         }
 
-        Assert.assertEquals("[\"old-ar\"]", read(targetDir.resolve("ar.json")));
-        Assert.assertEquals("[\"old-en\"]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("[{\"content\":\"old-ar\"}]", read(targetDir.resolve("ar.json")));
+        Assert.assertEquals("[{\"content\":\"old-en\"}]", read(targetDir.resolve("en.json")));
         Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
     }
 
     @Test
     public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenPayloadIsNotJsonArray() throws Exception {
         Path targetDir = tempFolder.newFolder("azkar").toPath();
-        write(targetDir.resolve("ar.json"), "[\"old-ar\"]");
-        write(targetDir.resolve("en.json"), "[\"old-en\"]");
+        write(targetDir.resolve("ar.json"), "[{\"content\":\"old-ar\"}]");
+        write(targetDir.resolve("en.json"), "[{\"content\":\"old-en\"}]");
 
         try {
             TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
@@ -78,15 +78,60 @@ public class TimedAzkarServiceTest {
                     write(destination, "<html>rate limited</html>");
                     return;
                 }
-                write(destination, "[\"new-en\"]");
+                write(destination, "[{\"content\":\"new-en\"}]");
             });
             Assert.fail("An invalid downloaded payload must abort the update");
         } catch (IOException expected) {
             // Expected: the caller must see the failure.
         }
 
-        Assert.assertEquals("[\"old-ar\"]", read(targetDir.resolve("ar.json")));
-        Assert.assertEquals("[\"old-en\"]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("[{\"content\":\"old-ar\"}]", read(targetDir.resolve("ar.json")));
+        Assert.assertEquals("[{\"content\":\"old-en\"}]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenPayloadHasNullEntry() throws Exception {
+        Path targetDir = tempFolder.newFolder("azkar").toPath();
+        write(targetDir.resolve("ar.json"), "[{\"content\":\"old-ar\"}]");
+        write(targetDir.resolve("en.json"), "[{\"content\":\"old-en\"}]");
+
+        try {
+            TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
+                if (destination.getFileName().toString().startsWith("ar")) {
+                    write(destination, "[null]");
+                    return;
+                }
+                write(destination, "[{\"content\":\"new-en\"}]");
+            });
+            Assert.fail("A null entry would crash the loader and must abort the update");
+        } catch (IOException expected) {
+            // Expected: the caller must see the failure.
+        }
+
+        Assert.assertEquals("[{\"content\":\"old-ar\"}]", read(targetDir.resolve("ar.json")));
+        Assert.assertEquals("[{\"content\":\"old-en\"}]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_restoresFirstFileWhenSecondMoveFails() throws Exception {
+        Path targetDir = tempFolder.newFolder("azkar").toPath();
+        write(targetDir.resolve("ar.json"), "[{\"content\":\"old-ar\"}]");
+        Files.createDirectory(targetDir.resolve("en.json"));
+        write(targetDir.resolve("en.json").resolve("keep"), "blocking directory");
+
+        try {
+            TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
+                write(destination, "[{\"content\":\"new-" + destination.getFileName() + "\"}]");
+            });
+            Assert.fail("A failure after the first move must abort and roll back the update");
+        } catch (IOException expected) {
+            // Expected: the caller must see the failure.
+        }
+
+        Assert.assertEquals("the already-replaced file must be restored", "[{\"content\":\"old-ar\"}]", read(targetDir.resolve("ar.json")));
+        Assert.assertTrue("the blocking path must be left untouched", Files.isDirectory(targetDir.resolve("en.json")));
         Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
     }
 
