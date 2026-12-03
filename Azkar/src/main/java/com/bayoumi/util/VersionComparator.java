@@ -1,19 +1,19 @@
 package com.bayoumi.util;
 
 public class VersionComparator {
+
     public static boolean isNewerVersion(String latestVersion, String storedVersion) {
-        latestVersion = stripPrefix(latestVersion, "v");
-        storedVersion = stripPrefix(storedVersion, "v");
+        final ParsedVersion latest = parse(latestVersion);
+        final ParsedVersion stored = parse(storedVersion);
+        if (latest == null || stored == null) {
+            // A malformed version must never be treated as an available update.
+            return false;
+        }
 
-        String[] latestParts = latestVersion.split("-", 2);
-        String[] storedParts = storedVersion.split("-", 2);
-
-        String[] latestNumbers = latestParts[0].split("\\.");
-        String[] storedNumbers = storedParts[0].split("\\.");
-
-        for (int i = 0; i < Math.max(latestNumbers.length, storedNumbers.length); i++) {
-            int latestNumber = (i < latestNumbers.length) ? Integer.parseInt(latestNumbers[i]) : 0;
-            int storedNumber = (i < storedNumbers.length) ? Integer.parseInt(storedNumbers[i]) : 0;
+        final int segmentCount = Math.max(latest.numbers.length, stored.numbers.length);
+        for (int i = 0; i < segmentCount; i++) {
+            final int latestNumber = i < latest.numbers.length ? latest.numbers[i] : 0;
+            final int storedNumber = i < stored.numbers.length ? stored.numbers[i] : 0;
 
             if (latestNumber > storedNumber) {
                 return true;
@@ -23,16 +23,44 @@ public class VersionComparator {
         }
 
         // If numeric parts are equal, compare pre-release labels
-        if (latestParts.length == 1 && storedParts.length == 1) {
+        if (latest.preRelease == null && stored.preRelease == null) {
             return false; // Both are release versions and equal
-        } else if (latestParts.length == 1) {
+        } else if (latest.preRelease == null) {
             return true; // latestVersion is a release version, storedVersion is a pre-release
-        } else if (storedParts.length == 1) {
+        } else if (stored.preRelease == null) {
             return false; // latestVersion is a pre-release, storedVersion is a release version
         } else {
             // Both are pre-releases, compare lexicographically
-            return latestParts[1].compareTo(storedParts[1]) > 0;
+            return latest.preRelease.compareTo(stored.preRelease) > 0;
         }
+    }
+
+    private static ParsedVersion parse(String version) {
+        if (version == null) {
+            return null;
+        }
+        final String normalized = stripPrefix(version.trim(), "v");
+        if (normalized.isEmpty()) {
+            return null;
+        }
+
+        final int separator = normalized.indexOf('-');
+        final String numericPart = separator >= 0 ? normalized.substring(0, separator) : normalized;
+        final String preRelease = separator >= 0 ? normalized.substring(separator + 1) : null;
+        if (preRelease != null && preRelease.isEmpty()) {
+            return null;
+        }
+
+        final String[] parts = numericPart.split("\\.", -1);
+        final int[] numbers = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            try {
+                numbers[i] = Integer.parseInt(parts[i]);
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        return new ParsedVersion(numbers, preRelease);
     }
 
     private static String stripPrefix(String version, String prefix) {
@@ -40,5 +68,15 @@ public class VersionComparator {
             return version.substring(prefix.length());
         }
         return version;
+    }
+
+    private static final class ParsedVersion {
+        private final int[] numbers;
+        private final String preRelease;
+
+        private ParsedVersion(int[] numbers, String preRelease) {
+            this.numbers = numbers;
+            this.preRelease = preRelease;
+        }
     }
 }
