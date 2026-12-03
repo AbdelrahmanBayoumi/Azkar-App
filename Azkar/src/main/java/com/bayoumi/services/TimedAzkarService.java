@@ -14,14 +14,19 @@ import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.WebUtilities;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 public class TimedAzkarService {
 
@@ -62,17 +67,83 @@ public class TimedAzkarService {
             Logger.debug("[TimedAzkarService] Skipping download: latestVersion is unavailable.");
             return;
         }
-        deleteFilesIfExists();
-        final LoaderComponent popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
-        for (Language language : Language.values()) {
-            ((DownloadResourcesController) popUp.getController())
-                    .setData("https://github.com/" + USER_AND_REPO + "/releases/download/" + latestVersion + "/" + language.getLocale() + ".json",
-                            Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json",
-                            "timedAzkarErrorInDownload",
-                            popUp.getStage(), null);
-            popUp.showAndWait();
-        }
+        downloadAndReplaceReleaseFiles(latestVersion, Paths.get(Constants.assetsPath, FOLDER_NAME), locales(),
+                (url, destination) -> {
+                    final LoaderComponent popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
+                    ((DownloadResourcesController) popUp.getController())
+                            .setData(url, destination.toString(), "timedAzkarErrorInDownload", popUp.getStage(), null);
+                    popUp.showAndWait();
+                });
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
+    }
+
+    interface ReleaseFileDownloader {
+        void download(String url, Path destination) throws Exception;
+    }
+
+    static void downloadAndReplaceReleaseFiles(String version, Path targetDir, List<String> locales,
+                                               ReleaseFileDownloader downloader) throws Exception {
+        Files.createDirectories(targetDir);
+        final Path stagingDir = Files.createTempDirectory(targetDir, ".azkar-download-");
+        try {
+            for (String locale : locales) {
+                final Path stagedFile = stagingDir.resolve(locale + ".json");
+                downloader.download(releaseFileUrl(version, locale), stagedFile);
+                validateReleaseFile(stagedFile, locale);
+            }
+            for (String locale : locales) {
+                moveReplacing(stagingDir.resolve(locale + ".json"), targetDir.resolve(locale + ".json"));
+            }
+        } finally {
+            deleteRecursively(stagingDir);
+        }
+    }
+
+    private static String releaseFileUrl(String version, String locale) {
+        return "https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + locale + ".json";
+    }
+
+    private static List<String> locales() {
+        final List<String> locales = new ArrayList<>();
+        for (Language language : Language.values()) {
+            locales.add(language.getLocale());
+        }
+        return locales;
+    }
+
+    private static void validateReleaseFile(Path file, String locale) throws IOException {
+        if (!Files.isRegularFile(file) || Files.size(file) == 0) {
+            throw new IOException("Downloaded release file is missing or empty: " + locale + ".json");
+        }
+        final JsonNode root = new ObjectMapper().readTree(file.toFile());
+        if (root == null || !root.isArray()) {
+            throw new IOException("Downloaded release file is not a JSON array: " + locale + ".json");
+        }
+    }
+
+    private static void moveReplacing(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteRecursively(Path root) {
+        if (root == null || !Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(root)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup; stale staging files are retried on the next download.
+                }
+            });
+        } catch (IOException ex) {
+            Logger.warn("[TimedAzkarService] Failed to clean temporary download directory: " + root);
+        }
     }
 
     private static TimedZekrDTO[] readTimedAzkarFromFile(String local) throws IOException {
@@ -130,27 +201,13 @@ public class TimedAzkarService {
         return true;
     }
 
-    private static void deleteFilesIfExists() {
-        for (Language language : Language.values()) {
-            Path path = Paths.get(Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json");
-            if (Files.exists(path)) {
-                try {
-                    Files.delete(path);
-                } catch (IOException e) {
-                    Logger.error(e.getLocalizedMessage(), e, TimedAzkarService.class.getName() + ".deleteFilesIfExists()");
-                }
-            }
-        }
-    }
-
     private static void downloadLatestReleaseFilesSilent(String version) throws Exception {
-        deleteFilesIfExists();
-        for (Language language : Language.values()) {
-            Logger.debug("[TimedAzkarService] Downloading " + language.getLocale() + ".json");
-            WebUtilities.downloadFile("https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + language.getLocale() + ".json"
-                    , Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json", null);
-            Logger.debug("[TimedAzkarService] Downloaded " + language.getLocale() + ".json");
-        }
+        downloadAndReplaceReleaseFiles(version, Paths.get(Constants.assetsPath, FOLDER_NAME), locales(),
+                (url, destination) -> {
+                    Logger.debug("[TimedAzkarService] Downloading " + destination.getFileName());
+                    WebUtilities.downloadFile(url, destination.toString(), null);
+                    Logger.debug("[TimedAzkarService] Downloaded " + destination.getFileName());
+                });
     }
 
     private static void scheduleUpdateCheck() {
