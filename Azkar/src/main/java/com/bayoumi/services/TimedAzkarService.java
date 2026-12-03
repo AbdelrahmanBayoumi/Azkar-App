@@ -57,8 +57,12 @@ public class TimedAzkarService {
     }
 
     public static void downloadLatestReleaseFiles() throws Exception {
-        deleteFilesIfExists();
         final String latestVersion = WebUtilities.getLatestVersion("https://api.github.com/repos/" + USER_AND_REPO + "/releases");
+        if (latestVersion == null) {
+            Logger.debug("[TimedAzkarService] Skipping download: latestVersion is unavailable.");
+            return;
+        }
+        deleteFilesIfExists();
         final LoaderComponent popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
         for (Language language : Language.values()) {
             ((DownloadResourcesController) popUp.getController())
@@ -89,6 +93,10 @@ public class TimedAzkarService {
     private static void checkForUpdateSilent() throws Exception {
         final boolean exists = checkIfAllFilesExist();
         final String latestVersion = WebUtilities.getLatestVersion("https://api.github.com/repos/" + USER_AND_REPO + "/releases");
+        if (latestVersion == null) {
+            Logger.debug("[TimedAzkarService] Skipping update check: latestVersion is unavailable.");
+            return;
+        }
         final String storedVersion = Preferences.getInstance().get(PreferencesType.TIMED_AZKAR_DATA_VERSION);
 
         if (!exists) {
