@@ -37,7 +37,7 @@ public class RetryTask {
                     return true;
                 }
             } catch (Exception e) {
-                Logger.error(String.format("[RetryTask-%s] Exception on attempt %d", threadName, attempt), e, getClass().getName() + ".execute()");
+                Logger.debug(String.format("[RetryTask-%s] Exception on attempt %d: %s", threadName, attempt, e.getMessage()));
             }
 
             if (attempt == maxRetries) {
