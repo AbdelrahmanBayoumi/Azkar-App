@@ -1,7 +1,11 @@
 package com.bayoumi.storage;
 
+import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
+import io.sentry.Sentry;
+import io.sentry.SentryLevel;
 
+import java.io.File;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.EnumMap;
@@ -72,7 +76,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             ps.setString(2, value);
             ps.executeUpdate();
         } catch (Exception ex) {
-            Logger.error("Insert failed on " + tableName, ex, getClass().getName() + ".insert()");
+            handleWriteError("insert", ex);
         }
     }
 
@@ -84,8 +88,27 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             ps.setString(2, key.getName());
             ps.executeUpdate();
         } catch (Exception ex) {
-            Logger.error("Update failed on " + tableName, ex, getClass().getName() + ".update()");
+            handleWriteError("update", ex);
         }
+    }
+
+    private void handleWriteError(String op, Exception ex) {
+        if (ex.getMessage() != null && ex.getMessage().contains("SQLITE_FULL")) {
+            final File dbFile = new File(Constants.assetsPath + "/db/data.db");
+            final long dbSize = dbFile.exists() ? dbFile.length() : -1L;
+            final long usableSpace = dbFile.getUsableSpace();
+            Logger.debug(String.format("[KeyValueStore] SQLITE_FULL on %s.%s (dbSize=%d, usableSpace=%d)",
+                    tableName, op, dbSize, usableSpace));
+            Sentry.withScope(scope -> {
+                scope.setLevel(SentryLevel.WARNING);
+                scope.setTag("table", tableName);
+                scope.setTag("db_size_bytes", String.valueOf(dbSize));
+                scope.setTag("usable_space_bytes", String.valueOf(usableSpace));
+                Sentry.captureMessage("SQLITE_FULL during " + op + " on " + tableName, SentryLevel.WARNING);
+            });
+            return;
+        }
+        Logger.error(op + " failed on " + tableName, ex, getClass().getName() + "." + op + "()");
     }
 
     protected abstract List<K> getKeysThatDoNotAllowedToHaveEmptyValues();
