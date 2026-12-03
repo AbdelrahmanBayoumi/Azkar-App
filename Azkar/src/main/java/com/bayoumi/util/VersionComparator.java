@@ -54,6 +54,9 @@ public class VersionComparator {
         final String[] parts = numericPart.split("\\.", -1);
         final int[] numbers = new int[parts.length];
         for (int i = 0; i < parts.length; i++) {
+            if (!parts[i].matches("[0-9]+")) {
+                return null;
+            }
             try {
                 numbers[i] = Integer.parseInt(parts[i]);
             } catch (NumberFormatException ex) {
