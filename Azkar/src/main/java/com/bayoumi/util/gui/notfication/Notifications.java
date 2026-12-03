@@ -380,16 +380,7 @@ public class Notifications {
                  */
                 window = Utils.getWindow(null);
                 if (window == null) {
-                    window = AzkarService.FAKE_STAGE;
-                    if (window == null) {
-                        // TODO: Fix usage of FAKE_STAGE
-                        Sentry.captureMessage("Could not find a valid owner window for the notification", SentryLevel.WARNING);
-                        AzkarService.FAKE_STAGE = new Stage(StageStyle.UTILITY);
-                        AzkarService.FAKE_STAGE.setOpacity(0);
-                        AzkarService.FAKE_STAGE.show();
-                        AzkarService.FAKE_STAGE.toBack();
-                        window = AzkarService.FAKE_STAGE;
-                    }
+                    window = NotificationOwnerManager.getOrCreateOwner();
                 }
                 Screen screen = notification.screen != null
                         ? notification.screen
