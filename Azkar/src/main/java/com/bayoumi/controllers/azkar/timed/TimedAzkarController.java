@@ -101,6 +101,7 @@ public class TimedAzkarController implements Initializable {
         playButton.setText(Utility.toUTF(bundle.getString("playAudio")));
         toggleZekrDescriptionButton.setText(Utility.toUTF(bundle.getString("toggleZekrDescription")));
     }
+
     public void setData(List<TimedZekrDTO> timedZekrDTOList, String type, Stage stage) {
         currentIndex = 0;
         closed = false;

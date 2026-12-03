@@ -3,19 +3,8 @@ package com.bayoumi.util.audio;
 import com.bayoumi.util.Logger;
 import javafx.application.Platform;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.FloatControl;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.SourceDataLine;
-import javax.sound.sampled.UnsupportedAudioFileException;
-import java.io.BufferedInputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import javax.sound.sampled.*;
+import java.io.*;
 import java.util.ServiceConfigurationError;
 
 /**
@@ -31,7 +20,7 @@ import java.util.ServiceConfigurationError;
  */
 public class AudioPlayer {
 
-    enum State { READY, PLAYING, STOP_REQUESTED, COMPLETED, FAILED, DISPOSED }
+    enum State {READY, PLAYING, STOP_REQUESTED, COMPLETED, FAILED, DISPOSED}
 
     interface LineProvider {
         SourceDataLine open(AudioFormat format) throws LineUnavailableException;
@@ -197,7 +186,8 @@ public class AudioPlayer {
                         playbackFailed = true;
                     }
                 }
-                if (playbackFailed) Logger.error("Error during audio playback: " + audioFile.getName(), e, "AudioPlayer");
+                if (playbackFailed)
+                    Logger.error("Error during audio playback: " + audioFile.getName(), e, "AudioPlayer");
             }
         }
         cleanupLineAndStreams();
@@ -221,7 +211,9 @@ public class AudioPlayer {
         }
     }
 
-    public void stop() { dispose(); }
+    public void stop() {
+        dispose();
+    }
 
     public void dispose() {
         SourceDataLine lineToStop = null;
@@ -311,7 +303,9 @@ public class AudioPlayer {
 
     private void applyVolumeToLine(float volume) {
         SourceDataLine lineSnapshot;
-        synchronized (lock) { lineSnapshot = line; }
+        synchronized (lock) {
+            lineSnapshot = line;
+        }
         if (lineSnapshot == null || !lineSnapshot.isOpen()) return;
         try {
             if (lineSnapshot.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
@@ -325,11 +319,25 @@ public class AudioPlayer {
         }
     }
 
-    public void setOnEndOfMedia(Runnable callback) { synchronized (lock) { onEndOfMedia = callback; } }
-    public void setOnStopped(Runnable callback) { synchronized (lock) { onStopped = callback; } }
-    State getState() { return state; }
+    public void setOnEndOfMedia(Runnable callback) {
+        synchronized (lock) {
+            onEndOfMedia = callback;
+        }
+    }
+
+    public void setOnStopped(Runnable callback) {
+        synchronized (lock) {
+            onStopped = callback;
+        }
+    }
+
+    State getState() {
+        return state;
+    }
 
     public static class AudioPlayerException extends Exception {
-        public AudioPlayerException(String message, Throwable cause) { super(message, cause); }
+        public AudioPlayerException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 }

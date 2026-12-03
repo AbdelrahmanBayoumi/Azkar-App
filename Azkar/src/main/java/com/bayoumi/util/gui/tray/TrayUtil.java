@@ -110,7 +110,7 @@ public class TrayUtil {
             try {
                 awtTray = java.awt.SystemTray.getSystemTray();
                 java.awt.image.BufferedImage trayIconImage = javax.imageio.ImageIO.read(
-                    java.util.Objects.requireNonNull(TrayUtil.class.getResource("/com/bayoumi/images/logo_50x50.png")));
+                        java.util.Objects.requireNonNull(TrayUtil.class.getResource("/com/bayoumi/images/logo_50x50.png")));
 
                 int trayIconWidth = new java.awt.TrayIcon(trayIconImage).getSize().width;
                 awtTrayIcon = new java.awt.TrayIcon(trayIconImage.getScaledInstance(trayIconWidth, -1, java.awt.Image.SCALE_SMOOTH));

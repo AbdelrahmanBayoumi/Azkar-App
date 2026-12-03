@@ -5,7 +5,6 @@ import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.settings.*;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
-import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.audio.AudioPlayer;

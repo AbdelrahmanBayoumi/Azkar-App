@@ -26,9 +26,11 @@ public class AppPathManager {
         init();
     }
 
-    public enum RuntimeEnvironment { DEVELOPMENT, PRODUCTION }
-    public enum OperatingSystem { WINDOWS, LINUX, MAC, UNKNOWN }
-    public enum DistributionMode { INSTALL4J, STANDALONE_JAR }
+    public enum RuntimeEnvironment {DEVELOPMENT, PRODUCTION}
+
+    public enum OperatingSystem {WINDOWS, LINUX, MAC, UNKNOWN}
+
+    public enum DistributionMode {INSTALL4J, STANDALONE_JAR}
 
     public static class RuntimeProfile {
         public final RuntimeEnvironment environment;
@@ -79,8 +81,8 @@ public class AppPathManager {
                     System.getProperty("exe4j.moduleName"));
 
             OperatingSystem os = com.bayoumi.util.OSUtil.isWindows() ? OperatingSystem.WINDOWS :
-                                 com.bayoumi.util.OSUtil.isLinux() ? OperatingSystem.LINUX :
-                                 com.bayoumi.util.OSUtil.isMac() ? OperatingSystem.MAC : OperatingSystem.UNKNOWN;
+                    com.bayoumi.util.OSUtil.isLinux() ? OperatingSystem.LINUX :
+                    com.bayoumi.util.OSUtil.isMac() ? OperatingSystem.MAC : OperatingSystem.UNKNOWN;
 
             String userHome = System.getProperty("user.home");
             String localAppData = System.getenv("LOCALAPPDATA");
