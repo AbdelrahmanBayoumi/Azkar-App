@@ -36,10 +36,11 @@
                   <String fx:value="_20" />
                </styleClass>
             </Label>
-            <Label fx:id="oldVersion" style="-fx-text-fill: -fx-red;" text="0.0.0">
-               <font>
-                  <Font name="System Bold" size="20.0" />
-               </font>
+            <Label fx:id="oldVersion" style="-fx-text-fill: -fx-version-old-text; -fx-background-color: rgba(220, 53, 69, 0.12); -fx-background-radius: 12; -fx-padding: 3 12 3 12;" text="0.0.0">
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_20" />
+               </styleClass>
             </Label>
          </children>
       </HBox>
@@ -51,10 +52,11 @@
                   <String fx:value="_20" />
                </styleClass>
             </Label>
-            <Label fx:id="newVersion" style="-fx-text-fill: green;" text="0.0.0">
-               <font>
-                  <Font name="System Bold" size="20.0" />
-               </font>
+            <Label fx:id="newVersion" style="-fx-text-fill: -fx-version-new-text; -fx-background-color: rgba(46, 125, 50, 0.12); -fx-background-radius: 12; -fx-padding: 3 12 3 12;" text="0.0.0">
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_20" />
+               </styleClass>
             </Label>
          </children>
       </HBox>
