@@ -6,6 +6,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -35,10 +36,11 @@
                   <String fx:value="_20" />
                </styleClass>
             </Label>
-            <Label fx:id="oldVersion" style="-fx-text-fill: -fx-red;" text="0.0.0">
-               <font>
-                  <Font name="System Bold" size="20.0" />
-               </font>
+            <Label fx:id="oldVersion" style="-fx-text-fill: -fx-version-old-text; -fx-background-color: rgba(220, 53, 69, 0.12); -fx-background-radius: 12; -fx-padding: 3 12 3 12;" text="0.0.0">
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_20" />
+               </styleClass>
             </Label>
          </children>
       </HBox>
@@ -50,10 +52,11 @@
                   <String fx:value="_20" />
                </styleClass>
             </Label>
-            <Label fx:id="newVersion" style="-fx-text-fill: green;" text="0.0.0">
-               <font>
-                  <Font name="System Bold" size="20.0" />
-               </font>
+            <Label fx:id="newVersion" style="-fx-text-fill: -fx-version-new-text; -fx-background-color: rgba(46, 125, 50, 0.12); -fx-background-radius: 12; -fx-padding: 3 12 3 12;" text="0.0.0">
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_20" />
+               </styleClass>
             </Label>
          </children>
       </HBox>
@@ -83,21 +86,33 @@
          </styleClass>
       </Label>
       <HBox alignment="BOTTOM_CENTER" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0">
+         <VBox.margin>
+            <Insets bottom="10.0" />
+         </VBox.margin>
          <padding>
             <Insets left="30.0" right="30.0" />
          </padding>
          <children>
-            <JFXButton fx:id="confirmBTN" defaultButton="true" focusTraversable="false" onAction="#confirmAction" prefWidth="9000.0" text="تأكيد">
+            <JFXButton fx:id="confirmBTN" defaultButton="true" focusTraversable="false" minWidth="130.0" onAction="#confirmAction" prefWidth="170.0" text="تحديث">
                <styleClass>
                   <String fx:value="font-text-bold" />
                   <String fx:value="_20" />
                </styleClass>
             </JFXButton>
-            <JFXButton fx:id="discardButton" cancelButton="true" focusTraversable="false" onAction="#discardAction" prefWidth="9000.0" text="إلغاء">
+            <JFXButton fx:id="discardButton" cancelButton="true" focusTraversable="false" minWidth="130.0" onAction="#discardAction" prefWidth="170.0" text="لاحقًا">
                <styleClass>
-                  <String fx:value="gray-button" />
+                  <String fx:value="outline-gray-button" />
                   <String fx:value="font-text-bold" />
                   <String fx:value="_20" />
+               </styleClass>
+            </JFXButton>
+            <Region HBox.hgrow="ALWAYS" />
+            <JFXButton fx:id="skipBTN" focusTraversable="false" minWidth="-Infinity" onAction="#skipAction" text="تخطي هذا الإصدار">
+               <styleClass>
+                  <String fx:value="transparent-button" />
+                  <String fx:value="skip-version-button" />
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_17" />
                </styleClass>
             </JFXButton>
          </children>

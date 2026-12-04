@@ -14,6 +14,8 @@
     -fx-gray: #bdbdbd;
     -fx-green: derive(#2a9d8f, 60%);
     -fx-blue: #1976d2;
+    -fx-version-old-text: #f07171;
+    -fx-version-new-text: #6dd58c;
     /* ===== Background ===== */
     -fx-bg: linear-gradient(to top, -fx-secondary-hover, -fx-secondary);
     -fx-secondary-bg: transparent;

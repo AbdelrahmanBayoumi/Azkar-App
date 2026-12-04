@@ -187,6 +187,34 @@ Text {
     -fx-fill: -fx-primary-button-text;
 }
 
+.outline-gray-button {
+    -fx-background-color: transparent;
+    -fx-border-color: -fx-reverse-secondary;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-background-insets: 0;
+    -fx-border-insets: 0;
+    -fx-text-fill: -fx-reverse-secondary;
+}
+
+.outline-gray-button:hover {
+    -fx-background-color: rgba(128, 128, 128, 0.12);
+    -fx-text-fill: -fx-reverse-secondary;
+}
+
+.skip-version-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-reverse-secondary;
+    -fx-opacity: 0.65;
+    -fx-padding: 8 0 8 0;
+}
+
+.skip-version-button:hover {
+    -fx-opacity: 1.0;
+    -fx-underline: true;
+}
+
 .next-zekr-button {
     -fx-background-color: -fx-secondary;
     -fx-text-fill: -fx-secondary-text;
@@ -267,6 +295,50 @@ Text {
     -jfx-unfocus-color: -fx-primary-text;
     -fx-text-inner-color: -fx-primary-text;
     -fx-prompt-text-fill: -fx-primary-text;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: -fx-secondary-text;
+}
+
+.combo-box-popup .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-text-fill: -fx-primary-text;
+    -fx-padding: 6 8 6 8;
+}
+
+.combo-box-popup .list-cell .label {
+    -fx-text-fill: -fx-primary-text;
+}
+
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:focused {
+    -fx-background-color: -fx-primary-light;
+    -fx-text-fill: white;
+}
+
+.combo-box-popup .list-cell:filled:hover .label,
+.combo-box-popup .list-cell:filled:focused .label {
+    -fx-text-fill: white;
+}
+
+.combo-box-popup .list-cell:filled:selected,
+.combo-box-popup .list-cell:filled:selected:hover {
+    -fx-background-color: -fx-primary;
+    -fx-text-fill: white;
+}
+
+.combo-box-popup .list-cell:filled:selected .label,
+.combo-box-popup .list-cell:filled:selected:hover .label {
+    -fx-text-fill: white;
+}
+
+.adhan-delete-btn,
+.adhan-delete-btn:hover {
+    -fx-background-color: transparent;
+    -fx-padding: 2 4 2 4;
+    -jfx-rippler-fill: transparent;
 }
 
 /* ============ TextField ============ */

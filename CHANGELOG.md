@@ -3,6 +3,11 @@
 
 ## [Unreleased](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.0...HEAD)
 
+### Fix
+
+- 🔊 Add a delete button on each uploaded custom Adhan audio in the Adhan list [#103](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/103)
+- 🛠️ Harden GitHub release version parsing, retry logging, and notification owner window lifecycle [#124](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/124)
+
 ## [1.3.0](https://github.com/AbdelrahmanBayoumi/Azkar-App/releases/tag/1.3.0) - 2025-05-06
 
 ### Add
