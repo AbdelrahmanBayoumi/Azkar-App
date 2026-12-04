@@ -68,21 +68,23 @@ public class TimedAzkarService {
             return;
         }
         downloadAndReplaceReleaseFiles(latestVersion, Paths.get(Constants.assetsPath, FOLDER_NAME), locales(),
-                (url, destination) -> {
-                    final LoaderComponent popUp;
-                    try {
-                        popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
-                    } catch (Exception ex) {
-                        throw new IOException("Failed to open the download dialog", ex);
-                    }
-                    final DownloadResourcesController controller = (DownloadResourcesController) popUp.getController();
-                    controller.setData(url, destination.toString(), popUp.getStage(), null);
-                    popUp.showAndWait();
-                    if (!controller.isTransferSucceeded()) {
-                        throw new IOException("Release file download was cancelled or failed: " + url);
-                    }
-                });
+                TimedAzkarService::downloadWithProgressDialog);
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
+    }
+
+    private static void downloadWithProgressDialog(String url, Path destination) throws IOException {
+        final LoaderComponent popUp;
+        try {
+            popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
+        } catch (Exception ex) {
+            throw new IOException("Failed to open the download dialog", ex);
+        }
+        final DownloadResourcesController controller = (DownloadResourcesController) popUp.getController();
+        controller.setData(url, destination.toString(), popUp.getStage(), null);
+        popUp.showAndWait();
+        if (!controller.isTransferSucceeded()) {
+            throw new IOException("Release file download was cancelled or failed: " + url);
+        }
     }
 
     interface ReleaseFileDownloader {
