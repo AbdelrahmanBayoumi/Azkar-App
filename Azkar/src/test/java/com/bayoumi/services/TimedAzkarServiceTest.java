@@ -176,6 +176,11 @@ public class TimedAzkarServiceTest {
     }
 
     @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenPayloadHasDuplicateType() throws Exception {
+        assertInvalidPayloadKeepsOldFiles("[{\"type\":\"invalid\",\"type\":0,\"content\":\"new\",\"audio\":\"\",\"count\":1}]");
+    }
+
+    @Test
     public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenPayloadCannotFillBothViews() throws Exception {
         assertInvalidPayloadKeepsOldFiles("[{\"type\":1,\"content\":\"new\",\"audio\":\"\",\"count\":1}]");
     }

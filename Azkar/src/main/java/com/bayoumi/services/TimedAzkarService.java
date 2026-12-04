@@ -14,6 +14,7 @@ import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.WebUtilities;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,9 +75,12 @@ public class TimedAzkarService {
                     } catch (Exception ex) {
                         throw new IOException("Failed to open the download dialog", ex);
                     }
-                    ((DownloadResourcesController) popUp.getController())
-                            .setData(url, destination.toString(), popUp.getStage(), null);
+                    final DownloadResourcesController controller = (DownloadResourcesController) popUp.getController();
+                    controller.setData(url, destination.toString(), popUp.getStage(), null);
                     popUp.showAndWait();
+                    if (!controller.isTransferSucceeded()) {
+                        throw new IOException("Release file download was cancelled or failed: " + url);
+                    }
                 });
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
     }
@@ -123,7 +127,9 @@ public class TimedAzkarService {
         if (!Files.isRegularFile(file) || Files.size(file) == 0) {
             throw new IOException("Downloaded release file is missing or empty: " + fileName);
         }
-        final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        final ObjectMapper mapper = new ObjectMapper()
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
         final JsonNode root = mapper.readTree(file.toFile());
         if (root == null || !root.isArray()) {
             throw new IOException("Downloaded release file is not a JSON array: " + fileName);
