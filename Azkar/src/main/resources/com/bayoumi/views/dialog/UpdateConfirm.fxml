@@ -6,6 +6,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -87,24 +88,26 @@
             <Insets left="30.0" right="30.0" />
          </padding>
          <children>
-            <JFXButton fx:id="confirmBTN" defaultButton="true" focusTraversable="false" onAction="#confirmAction" prefWidth="9000.0" text="تأكيد">
+            <JFXButton fx:id="confirmBTN" defaultButton="true" focusTraversable="false" minWidth="130.0" onAction="#confirmAction" prefWidth="170.0" text="تحديث">
                <styleClass>
                   <String fx:value="font-text-bold" />
                   <String fx:value="_20" />
                </styleClass>
             </JFXButton>
-            <JFXButton fx:id="skipBTN" focusTraversable="false" onAction="#skipAction" prefWidth="9000.0" text="تخطي هذه النسخة">
+            <JFXButton fx:id="discardButton" cancelButton="true" focusTraversable="false" minWidth="130.0" onAction="#discardAction" prefWidth="170.0" text="لاحقًا">
                <styleClass>
-                  <String fx:value="gray-button" />
+                  <String fx:value="outline-gray-button" />
                   <String fx:value="font-text-bold" />
                   <String fx:value="_20" />
                </styleClass>
             </JFXButton>
-            <JFXButton fx:id="discardButton" cancelButton="true" focusTraversable="false" onAction="#discardAction" prefWidth="9000.0" text="إلغاء">
+            <Region HBox.hgrow="ALWAYS" />
+            <JFXButton fx:id="skipBTN" focusTraversable="false" minWidth="-Infinity" onAction="#skipAction" text="تخطي النسخة">
                <styleClass>
-                  <String fx:value="gray-button" />
+                  <String fx:value="transparent-button" />
+                  <String fx:value="skip-version-button" />
                   <String fx:value="font-text-bold" />
-                  <String fx:value="_20" />
+                  <String fx:value="_17" />
                </styleClass>
             </JFXButton>
          </children>

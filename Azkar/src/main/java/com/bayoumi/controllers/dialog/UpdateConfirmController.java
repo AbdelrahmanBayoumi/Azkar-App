@@ -60,8 +60,8 @@ public class UpdateConfirmController implements Initializable {
         }
 
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
-        confirmBTN.setText(Utility.toUTF(bundle.getString("confirm")));
-        discardButton.setText(Utility.toUTF(bundle.getString("discard")));
+        confirmBTN.setText(Utility.toUTF(bundle.getString("updateNow")));
+        discardButton.setText(Utility.toUTF(bundle.getString("updateLater")));
         skipBTN.setText(Utility.toUTF(bundle.getString("skipThisVersion")));
         thereIsANewUpdate.setText(Utility.toUTF(bundle.getString("thereIsANewUpdate")));
         oldVersionText.setText(Utility.toUTF(bundle.getString("oldVersionText")));
