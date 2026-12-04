@@ -70,7 +70,12 @@ public class TimedAzkarService {
         }
         downloadAndReplaceReleaseFiles(latestVersion, Paths.get(Constants.assetsPath, FOLDER_NAME), locales(),
                 (url, destination) -> {
-                    final LoaderComponent popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
+                    final LoaderComponent popUp;
+                    try {
+                        popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
+                    } catch (Exception ex) {
+                        throw new IOException("Failed to open the download dialog", ex);
+                    }
                     ((DownloadResourcesController) popUp.getController())
                             .setData(url, destination.toString(), "timedAzkarErrorInDownload", popUp.getStage(), null);
                     popUp.showAndWait();
