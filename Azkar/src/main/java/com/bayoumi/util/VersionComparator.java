@@ -10,29 +10,36 @@ public class VersionComparator {
             return false;
         }
 
-        final int segmentCount = Math.max(latest.numbers.length, stored.numbers.length);
-        for (int i = 0; i < segmentCount; i++) {
-            final int latestNumber = i < latest.numbers.length ? latest.numbers[i] : 0;
-            final int storedNumber = i < stored.numbers.length ? stored.numbers[i] : 0;
+        final int comparison = compareNumbers(latest.numbers, stored.numbers);
+        if (comparison != 0) {
+            return comparison > 0;
+        }
+        return isNewerPreRelease(latest, stored);
+    }
 
-            if (latestNumber > storedNumber) {
-                return true;
-            } else if (latestNumber < storedNumber) {
-                return false;
+    private static int compareNumbers(int[] latest, int[] stored) {
+        final int segmentCount = Math.max(latest.length, stored.length);
+        for (int i = 0; i < segmentCount; i++) {
+            final int latestNumber = i < latest.length ? latest[i] : 0;
+            final int storedNumber = i < stored.length ? stored[i] : 0;
+            if (latestNumber != storedNumber) {
+                return Integer.compare(latestNumber, storedNumber);
             }
         }
+        return 0;
+    }
 
-        // If numeric parts are equal, compare pre-release labels
+    private static boolean isNewerPreRelease(ParsedVersion latest, ParsedVersion stored) {
         if (latest.preRelease == null && stored.preRelease == null) {
-            return false; // Both are release versions and equal
-        } else if (latest.preRelease == null) {
-            return true; // latestVersion is a release version, storedVersion is a pre-release
-        } else if (stored.preRelease == null) {
-            return false; // latestVersion is a pre-release, storedVersion is a release version
-        } else {
-            // Both are pre-releases, compare lexicographically
-            return latest.preRelease.compareTo(stored.preRelease) > 0;
+            return false;
         }
+        if (latest.preRelease == null) {
+            return true;
+        }
+        if (stored.preRelease == null) {
+            return false;
+        }
+        return latest.preRelease.compareTo(stored.preRelease) > 0;
     }
 
     private static ParsedVersion parse(String version) {
@@ -43,14 +50,17 @@ public class VersionComparator {
         if (normalized.isEmpty()) {
             return null;
         }
-
         final int separator = normalized.indexOf('-');
         final String numericPart = separator >= 0 ? normalized.substring(0, separator) : normalized;
         final String preRelease = separator >= 0 ? normalized.substring(separator + 1) : null;
         if (preRelease != null && preRelease.isEmpty()) {
             return null;
         }
+        final int[] numbers = parseNumbers(numericPart);
+        return numbers == null ? null : new ParsedVersion(numbers, preRelease);
+    }
 
+    private static int[] parseNumbers(String numericPart) {
         final String[] parts = numericPart.split("\\.", -1);
         final int[] numbers = new int[parts.length];
         for (int i = 0; i < parts.length; i++) {
@@ -63,7 +73,7 @@ public class VersionComparator {
                 return null;
             }
         }
-        return new ParsedVersion(numbers, preRelease);
+        return numbers;
     }
 
     private static String stripPrefix(String version, String prefix) {
