@@ -38,7 +38,7 @@ public class BuilderUI {
             UpdateConfirmController controller = loader.getController();
             controller.setData(updateInfo, currentVersion);
             stage.showAndWait();
-            return controller.decision;
+            return controller.getDecision();
         } catch (Exception ex) {
             Logger.error(null, ex, BuilderUI.class.getName() + ".showUpdateDetails()");
             return UpdateDecision.LATER;

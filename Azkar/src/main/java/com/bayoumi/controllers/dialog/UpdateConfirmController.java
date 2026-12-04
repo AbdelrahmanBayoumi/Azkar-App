@@ -17,7 +17,7 @@ import java.net.URL;
 import java.util.ResourceBundle;
 
 public class UpdateConfirmController implements Initializable {
-    public UpdateDecision decision = UpdateDecision.LATER;
+    private UpdateDecision decision = UpdateDecision.LATER;
     @FXML
     private Label thereIsANewUpdate;
 
@@ -88,6 +88,10 @@ public class UpdateConfirmController implements Initializable {
     private void skipAction() {
         decision = UpdateDecision.SKIP;
         ((Stage) (oldVersion.getScene().getWindow())).close();
+    }
+
+    public UpdateDecision getDecision() {
+        return decision;
     }
 
 }
