@@ -23,6 +23,11 @@ public class DownloadResourcesController {
     private final Locale locale = Locale.getDefault();
     private boolean isFinished;
     private int attemptId;
+    private boolean transferSucceeded;
+
+    public boolean isTransferSucceeded() {
+        return transferSucceeded;
+    }
 
     public void updateBundle(ResourceBundle bundle) {
         title.setText(Utility.toUTF(bundle.getString("downloadingProgramResources")));
@@ -41,7 +46,7 @@ public class DownloadResourcesController {
             try {
                 WebUtilities.downloadFile(url, downloadedFilePath, (field, fileName, bytesWritten, totalBytes) ->
                         Platform.runLater(() -> updateProgress(attempt, fileName, bytesWritten, totalBytes)));
-                Platform.runLater(() -> closeIfCurrent(attempt, stage));
+                Platform.runLater(() -> completeIfCurrent(attempt, stage));
             } catch (Exception e) {
                 Platform.runLater(() -> showErrorIfCurrent(attempt, stage, bundle, errorMsgKey));
             }
@@ -50,6 +55,7 @@ public class DownloadResourcesController {
 
     private void resetDialog(ResourceBundle bundle) {
         isFinished = false;
+        transferSucceeded = false;
         updateBundle(bundle);
         progressbar.setProgress(0);
         fileName.setText("");
@@ -74,8 +80,9 @@ public class DownloadResourcesController {
                 + " (" + Utility.formatNum((bytesWritten / (totalBytes * 2.0)) * 100) + "%)");
     }
 
-    private void closeIfCurrent(int attempt, Stage stage) {
+    private void completeIfCurrent(int attempt, Stage stage) {
         if (attempt == attemptId) {
+            transferSucceeded = true;
             stage.close();
         }
     }
