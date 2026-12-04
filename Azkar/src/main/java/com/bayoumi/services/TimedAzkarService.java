@@ -125,10 +125,27 @@ public class TimedAzkarService {
         if (entries == null) {
             throw new IOException("Downloaded release file is not a JSON array: " + fileName);
         }
+        boolean hasMorning = false;
+        boolean hasEvening = false;
         for (TimedZekrDTO entry : entries) {
-            if (entry == null) {
-                throw new IOException("Downloaded release file contains a null entry: " + fileName);
-            }
+            validateReleaseEntry(entry, fileName);
+            hasMorning |= entry.getType() == 0 || entry.getType() == 1;
+            hasEvening |= entry.getType() == 0 || entry.getType() == 2;
+        }
+        if (!hasMorning || !hasEvening) {
+            throw new IOException("Downloaded release file must contain morning and evening entries: " + fileName);
+        }
+    }
+
+    private static void validateReleaseEntry(TimedZekrDTO entry, String fileName) throws IOException {
+        if (entry == null) {
+            throw new IOException("Downloaded release file contains a null entry: " + fileName);
+        }
+        if (entry.getContent() == null || entry.getContent().trim().isEmpty()) {
+            throw new IOException("Downloaded release file contains an entry without content: " + fileName);
+        }
+        if (entry.getAudio() == null) {
+            throw new IOException("Downloaded release file contains an entry without audio: " + fileName);
         }
     }
 
