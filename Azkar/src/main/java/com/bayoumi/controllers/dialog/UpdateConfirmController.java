@@ -2,6 +2,7 @@ package com.bayoumi.controllers.dialog;
 
 import com.bayoumi.models.UpdateInfo;
 import com.bayoumi.models.settings.LanguageBundle;
+import com.bayoumi.services.update.UpdateDecision;
 import com.bayoumi.util.Utility;
 import com.jfoenix.controls.JFXButton;
 import javafx.fxml.FXML;
@@ -16,7 +17,7 @@ import java.net.URL;
 import java.util.ResourceBundle;
 
 public class UpdateConfirmController implements Initializable {
-    public boolean isConfirmed;
+    public UpdateDecision decision = UpdateDecision.LATER;
     @FXML
     private Label thereIsANewUpdate;
 
@@ -41,6 +42,8 @@ public class UpdateConfirmController implements Initializable {
     @FXML
     private JFXButton confirmBTN;
     @FXML
+    private JFXButton skipBTN;
+    @FXML
     private TextArea comment;
     @FXML
     private VBox root;
@@ -59,6 +62,7 @@ public class UpdateConfirmController implements Initializable {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
         confirmBTN.setText(Utility.toUTF(bundle.getString("confirm")));
         discardButton.setText(Utility.toUTF(bundle.getString("discard")));
+        skipBTN.setText(Utility.toUTF(bundle.getString("skipThisVersion")));
         thereIsANewUpdate.setText(Utility.toUTF(bundle.getString("thereIsANewUpdate")));
         oldVersionText.setText(Utility.toUTF(bundle.getString("oldVersionText")));
         newVersionText.setText(Utility.toUTF(bundle.getString("newVersionText")));
@@ -70,13 +74,19 @@ public class UpdateConfirmController implements Initializable {
 
     @FXML
     private void confirmAction() {
-        isConfirmed = true;
+        decision = UpdateDecision.UPDATE;
         ((Stage) (oldVersion.getScene().getWindow())).close();
     }
 
     @FXML
     private void discardAction() {
-        isConfirmed = false;
+        decision = UpdateDecision.LATER;
+        ((Stage) (oldVersion.getScene().getWindow())).close();
+    }
+
+    @FXML
+    private void skipAction() {
+        decision = UpdateDecision.SKIP;
         ((Stage) (oldVersion.getScene().getWindow())).close();
     }
 

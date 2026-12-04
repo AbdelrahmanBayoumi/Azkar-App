@@ -93,6 +93,13 @@
                   <String fx:value="_20" />
                </styleClass>
             </JFXButton>
+            <JFXButton fx:id="skipBTN" focusTraversable="false" onAction="#skipAction" prefWidth="9000.0" text="تخطي هذه النسخة">
+               <styleClass>
+                  <String fx:value="gray-button" />
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_20" />
+               </styleClass>
+            </JFXButton>
             <JFXButton fx:id="discardButton" cancelButton="true" focusTraversable="false" onAction="#discardAction" prefWidth="9000.0" text="إلغاء">
                <styleClass>
                   <String fx:value="gray-button" />

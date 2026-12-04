@@ -20,7 +20,7 @@ public class UpdateService {
                                 return;
                             }
                             if (UpdateHandler.getInstance().checkUpdate() == 1) {
-                                UpdateHandler.getInstance().showInstallPrompt();
+                                UpdateHandler.getInstance().showInstallPrompt(true);
                             }
                         } catch (Exception ex) {
                             Logger.error(null, ex, UpdateService.class.getName() + ".checkForUpdate().run()");
