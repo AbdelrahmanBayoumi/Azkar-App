@@ -39,6 +39,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -228,6 +229,8 @@ public class HomeController implements Initializable {
                     TimedAzkarService.downloadLatestReleaseFiles();
                     timedZekrDTOList = TimedAzkarService.getTimedAzkar(settings.getLanguage().getLocale(), type.equals("morning") ? 1 : 2);
                 } catch (Exception e) {
+                    Logger.error(null, e, getClass().getName() + ".showTimedAzkar()");
+                    BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("timedAzkarErrorInDownload")), bundle);
                     return;
                 }
             }
