@@ -36,7 +36,11 @@ public class FlywayMigrationTest {
             Assert.assertFalse("other_settings must be dropped", tableExists(connection, "other_settings"));
             Assert.assertFalse("prayertimes_settings must be dropped", tableExists(connection, "prayertimes_settings"));
             Assert.assertFalse("notification must be dropped", tableExists(connection, "notification"));
-            Assert.assertEquals("1.2.6", singleString(connection, "SELECT version FROM program_characteristics"));
+            try (Statement statement = connection.createStatement();
+                 ResultSet resultSet = statement.executeQuery("SELECT version FROM program_characteristics")) {
+                Assert.assertTrue("program_characteristics must have a version", resultSet.next());
+                Assert.assertEquals("1.2.6", resultSet.getString(1));
+            }
             Assert.assertEquals("60", preference(connection, "morning_azkar_reminder"));
             Assert.assertEquals("60", preference(connection, "night_azkar_reminder"));
             Assert.assertEquals("ar", preference(connection, "language"));
@@ -134,13 +138,6 @@ public class FlywayMigrationTest {
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next();
             }
-        }
-    }
-
-    private static String singleString(Connection connection, String sql) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery(sql)) {
-            return resultSet.next() ? resultSet.getString(1) : null;
         }
     }
 
