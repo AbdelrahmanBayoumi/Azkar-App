@@ -31,14 +31,14 @@ public class TimedAzkarServiceTest {
 
         TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
             requestedUrls.add(url);
-            write(destination, "[{\"content\":\"new-" + destination.getFileName() + "\",\"audio\":\"\",\"count\":1}]");
+            write(destination, "[{\"type\":0,\"content\":\"new-" + destination.getFileName() + "\",\"audio\":\"\",\"count\":1}]");
         });
 
         Assert.assertEquals(Arrays.asList(
                 "https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB/releases/download/1.3.0/ar.json",
                 "https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB/releases/download/1.3.0/en.json"), requestedUrls);
-        Assert.assertEquals("[{\"content\":\"new-ar.json\",\"audio\":\"\",\"count\":1}]", read(targetDir.resolve("ar.json")));
-        Assert.assertEquals("[{\"content\":\"new-en.json\",\"audio\":\"\",\"count\":1}]", read(targetDir.resolve("en.json")));
+        Assert.assertEquals("[{\"type\":0,\"content\":\"new-ar.json\",\"audio\":\"\",\"count\":1}]", read(targetDir.resolve("ar.json")));
+        Assert.assertEquals("[{\"type\":0,\"content\":\"new-en.json\",\"audio\":\"\",\"count\":1}]", read(targetDir.resolve("en.json")));
         Assert.assertEquals("temporary staging directories must be cleaned", 0, countStagingDirectories(targetDir));
     }
 
@@ -51,7 +51,7 @@ public class TimedAzkarServiceTest {
         try {
             TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
                 if (destination.getFileName().toString().startsWith("ar")) {
-                    write(destination, "[{\"content\":\"new-ar\",\"audio\":\"\",\"count\":1}]");
+                    write(destination, "[{\"type\":0,\"content\":\"new-ar\",\"audio\":\"\",\"count\":1}]");
                     return;
                 }
                 throw new IOException("simulated download failure");
@@ -78,7 +78,7 @@ public class TimedAzkarServiceTest {
                     write(destination, "<html>rate limited</html>");
                     return;
                 }
-                write(destination, "[{\"content\":\"new-en\",\"audio\":\"\",\"count\":1}]");
+                write(destination, "[{\"type\":0,\"content\":\"new-en\",\"audio\":\"\",\"count\":1}]");
             });
             Assert.fail("An invalid downloaded payload must abort the update");
         } catch (IOException expected) {
@@ -102,7 +102,7 @@ public class TimedAzkarServiceTest {
                     write(destination, "[null]");
                     return;
                 }
-                write(destination, "[{\"content\":\"new-en\",\"audio\":\"\",\"count\":1}]");
+                write(destination, "[{\"type\":0,\"content\":\"new-en\",\"audio\":\"\",\"count\":1}]");
             });
             Assert.fail("A null entry would crash the loader and must abort the update");
         } catch (IOException expected) {
@@ -123,7 +123,7 @@ public class TimedAzkarServiceTest {
 
         try {
             TimedAzkarService.downloadAndReplaceReleaseFiles("1.3.0", targetDir, LOCALES, (url, destination) -> {
-                write(destination, "[{\"content\":\"new-" + destination.getFileName() + "\",\"audio\":\"\",\"count\":1}]");
+                write(destination, "[{\"type\":0,\"content\":\"new-" + destination.getFileName() + "\",\"audio\":\"\",\"count\":1}]");
             });
             Assert.fail("A failure after the first move must abort and roll back the update");
         } catch (IOException expected) {
@@ -153,6 +153,26 @@ public class TimedAzkarServiceTest {
     @Test
     public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenCountIsNegative() throws Exception {
         assertInvalidPayloadKeepsOldFiles("[{\"type\":0,\"content\":\"new\",\"audio\":\"\",\"count\":-1}]");
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenTypeIsMissing() throws Exception {
+        assertInvalidPayloadKeepsOldFiles("[{\"content\":\"new\",\"audio\":\"\",\"count\":1}]");
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenTypeIsNull() throws Exception {
+        assertInvalidPayloadKeepsOldFiles("[{\"type\":null,\"content\":\"new\",\"audio\":\"\",\"count\":1}]");
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenTypeIsUnsupported() throws Exception {
+        assertInvalidPayloadKeepsOldFiles("[{\"type\":3,\"content\":\"new\",\"audio\":\"\",\"count\":1}]");
+    }
+
+    @Test
+    public void downloadAndReplaceReleaseFiles_keepsOldFilesWhenPayloadHasTrailingContent() throws Exception {
+        assertInvalidPayloadKeepsOldFiles("[{\"type\":0,\"content\":\"new\",\"audio\":\"\",\"count\":1}] trailing");
     }
 
     @Test

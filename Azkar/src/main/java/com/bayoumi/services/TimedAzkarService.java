@@ -14,6 +14,8 @@ import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.WebUtilities;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.FileNotFoundException;
@@ -73,7 +75,7 @@ public class TimedAzkarService {
                         throw new IOException("Failed to open the download dialog", ex);
                     }
                     ((DownloadResourcesController) popUp.getController())
-                            .setData(url, destination.toString(), "timedAzkarErrorInDownload", popUp.getStage(), null);
+                            .setData(url, destination.toString(), popUp.getStage(), null);
                     popUp.showAndWait();
                 });
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
@@ -121,25 +123,35 @@ public class TimedAzkarService {
         if (!Files.isRegularFile(file) || Files.size(file) == 0) {
             throw new IOException("Downloaded release file is missing or empty: " + fileName);
         }
-        final TimedZekrDTO[] entries = new ObjectMapper().readValue(file.toFile(), TimedZekrDTO[].class);
-        if (entries == null) {
+        final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        final JsonNode root = mapper.readTree(file.toFile());
+        if (root == null || !root.isArray()) {
             throw new IOException("Downloaded release file is not a JSON array: " + fileName);
         }
+        final TimedZekrDTO[] entries = mapper.treeToValue(root, TimedZekrDTO[].class);
+        validateReleaseCoverage(entries, root, fileName);
+    }
+
+    private static void validateReleaseCoverage(TimedZekrDTO[] entries, JsonNode root, String fileName) throws IOException {
         boolean hasMorning = false;
         boolean hasEvening = false;
-        for (TimedZekrDTO entry : entries) {
-            validateReleaseEntry(entry, fileName);
-            hasMorning |= entry.getType() == 0 || entry.getType() == 1;
-            hasEvening |= entry.getType() == 0 || entry.getType() == 2;
+        for (int i = 0; i < entries.length; i++) {
+            final int type = validateReleaseEntry(entries[i], root.get(i), fileName);
+            hasMorning |= type == 0 || type == 1;
+            hasEvening |= type == 0 || type == 2;
         }
         if (!hasMorning || !hasEvening) {
             throw new IOException("Downloaded release file must contain morning and evening entries: " + fileName);
         }
     }
 
-    private static void validateReleaseEntry(TimedZekrDTO entry, String fileName) throws IOException {
+    private static int validateReleaseEntry(TimedZekrDTO entry, JsonNode rawEntry, String fileName) throws IOException {
         if (entry == null) {
             throw new IOException("Downloaded release file contains a null entry: " + fileName);
+        }
+        final JsonNode type = rawEntry.get("type");
+        if (type == null || !type.isInt() || type.asInt() < 0 || type.asInt() > 2) {
+            throw new IOException("Downloaded release file contains an entry with an invalid type: " + fileName);
         }
         if (entry.getContent() == null || entry.getContent().trim().isEmpty()) {
             throw new IOException("Downloaded release file contains an entry without content: " + fileName);
@@ -150,6 +162,7 @@ public class TimedAzkarService {
         if (entry.getCount() <= 0) {
             throw new IOException("Downloaded release file contains an entry without a positive count: " + fileName);
         }
+        return type.asInt();
     }
 
     private static TimedZekrDTO[] readTimedAzkarFromFile(String local) throws IOException {
