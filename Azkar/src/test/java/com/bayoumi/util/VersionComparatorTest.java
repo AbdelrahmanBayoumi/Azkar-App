@@ -51,6 +51,8 @@ public class VersionComparatorTest {
         Assert.assertFalse(VersionComparator.isNewerVersion("1..3", "1.3.0"));
         Assert.assertFalse(VersionComparator.isNewerVersion("1.3.", "1.3.0"));
         Assert.assertFalse(VersionComparator.isNewerVersion("1.3.0-", "1.3.0"));
+        Assert.assertFalse(VersionComparator.isNewerVersion("1.4.", "1.3.0"));
+        Assert.assertFalse(VersionComparator.isNewerVersion("1.4.0-", "1.3.0"));
         Assert.assertFalse(VersionComparator.isNewerVersion("1.+4.0", "1.3.0"));
         Assert.assertFalse(VersionComparator.isNewerVersion("1.3.0", "1.+4.0"));
         Assert.assertFalse(VersionComparator.isNewerVersion(null, "1.3.0"));
