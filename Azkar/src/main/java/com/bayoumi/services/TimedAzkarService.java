@@ -147,6 +147,9 @@ public class TimedAzkarService {
         if (entry.getAudio() == null) {
             throw new IOException("Downloaded release file contains an entry without audio: " + fileName);
         }
+        if (entry.getCount() <= 0) {
+            throw new IOException("Downloaded release file contains an entry without a positive count: " + fileName);
+        }
     }
 
     private static TimedZekrDTO[] readTimedAzkarFromFile(String local) throws IOException {
