@@ -1,6 +1,7 @@
 package com.bayoumi.services.update;
 
 import com.bayoumi.models.UpdateInfo;
+import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.gui.BuilderUI;
@@ -89,17 +90,46 @@ public class UpdateHandler {
         return 1;
     }
 
-    public void showInstallPrompt() {
+    public void showInstallPrompt(boolean automatic) {
         Platform.runLater(() -> {
-            String version;
             try {
-                version = Variables.getCompilerVariable("sys.version");
+                String version;
+                try {
+                    version = Variables.getCompilerVariable("sys.version");
+                } catch (Exception ex) {
+                    Logger.info(getClass().getName() + ".showInstallPrompt(): " + "error => cannot get sys.version");
+                    version = Constants.VERSION;
+                }
+
+                UpdateInfo currentUpdateInfo = updateInfo;
+                String offeredVersion = currentUpdateInfo != null ? currentUpdateInfo.getVersion() : null;
+                String skippedVersion = Settings.getInstance().getSkippedUpdateVersion();
+                if (automatic && UpdateSkipPolicy.shouldHideAutomaticPrompt(skippedVersion, offeredVersion)) {
+                    Logger.info(getClass().getName() + ".showInstallPrompt(): skipping update prompt for version " + offeredVersion);
+                    return;
+                }
+
+                // Stale skip cleanup: when an automatic check finds a version newer than the skipped one, clear it.
+                if (automatic && UpdateSkipPolicy.shouldClearSkippedVersion(skippedVersion, offeredVersion)) {
+                    Settings.getInstance().setSkippedUpdateVersion("");
+                }
+
+                UpdateDecision decision = BuilderUI.showUpdateDetails(currentUpdateInfo, version);
+                switch (decision) {
+                    case UPDATE:
+                        new Thread(() -> UpdateHandler.getInstance().install()).start();
+                        break;
+                    case SKIP:
+                        if (!UpdateSkipPolicy.isBlank(offeredVersion)) {
+                            Settings.getInstance().setSkippedUpdateVersion(offeredVersion);
+                        }
+                        break;
+                    case LATER:
+                    default:
+                        break;
+                }
             } catch (Exception ex) {
-                Logger.info(getClass().getName() + ".showInstallPrompt(): " + "error => cannot get sys.version");
-                version = Constants.VERSION;
-            }
-            if (BuilderUI.showUpdateDetails(UpdateHandler.getInstance().getUpdateInfo(), version)) {
-                new Thread(() -> UpdateHandler.getInstance().install()).start();
+                Logger.error(null, ex, getClass().getName() + ".showInstallPrompt()");
             }
         });
     }

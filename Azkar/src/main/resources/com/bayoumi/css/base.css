@@ -187,6 +187,34 @@ Text {
     -fx-fill: -fx-primary-button-text;
 }
 
+.outline-gray-button {
+    -fx-background-color: transparent;
+    -fx-border-color: -fx-reverse-secondary;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-background-insets: 0;
+    -fx-border-insets: 0;
+    -fx-text-fill: -fx-reverse-secondary;
+}
+
+.outline-gray-button:hover {
+    -fx-background-color: rgba(128, 128, 128, 0.12);
+    -fx-text-fill: -fx-reverse-secondary;
+}
+
+.skip-version-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -fx-reverse-secondary;
+    -fx-opacity: 0.65;
+    -fx-padding: 8 0 8 0;
+}
+
+.skip-version-button:hover {
+    -fx-opacity: 1.0;
+    -fx-underline: true;
+}
+
 .next-zekr-button {
     -fx-background-color: -fx-secondary;
     -fx-text-fill: -fx-secondary-text;

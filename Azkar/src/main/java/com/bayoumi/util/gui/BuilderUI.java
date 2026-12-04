@@ -5,6 +5,7 @@ import com.bayoumi.controllers.alert.edit.textfield.EditTextFieldController;
 import com.bayoumi.controllers.dialog.UpdateConfirmController;
 import com.bayoumi.models.UpdateInfo;
 import com.bayoumi.models.settings.Settings;
+import com.bayoumi.services.update.UpdateDecision;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.load.Locations;
@@ -25,7 +26,7 @@ import java.util.ResourceBundle;
  */
 public class BuilderUI {
 
-    public static boolean showUpdateDetails(UpdateInfo updateInfo, String currentVersion) {
+    public static UpdateDecision showUpdateDetails(UpdateInfo updateInfo, String currentVersion) {
         try {
             Stage stage = new Stage();
             FXMLLoader loader = new FXMLLoader(BuilderUI.class.getResource(Locations.UpdateConfirm.toString()));
@@ -37,10 +38,10 @@ public class BuilderUI {
             UpdateConfirmController controller = loader.getController();
             controller.setData(updateInfo, currentVersion);
             stage.showAndWait();
-            return controller.isConfirmed;
+            return controller.getDecision();
         } catch (Exception ex) {
             Logger.error(null, ex, BuilderUI.class.getName() + ".showUpdateDetails()");
-            return false;
+            return UpdateDecision.LATER;
         }
     }
 

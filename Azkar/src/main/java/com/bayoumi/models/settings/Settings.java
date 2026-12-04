@@ -156,6 +156,14 @@ public class Settings extends PreferencesObservable {
         notifyObservers(automaticCheckForUpdates.getKey(), value);
     }
 
+    public String getSkippedUpdateVersion() {
+        return Preferences.getInstance().get(PreferencesType.SKIPPED_UPDATE_VERSION);
+    }
+
+    public void setSkippedUpdateVersion(String version) {
+        Preferences.getInstance().set(PreferencesType.SKIPPED_UPDATE_VERSION, version == null ? "" : version);
+    }
+
     public AzkarSettings getAzkarSettings() {
         return azkarSettings;
     }
