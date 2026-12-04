@@ -16,7 +16,6 @@ public class UpdateService {
                             Logger.debug("[UpdateService] checkForUpdate()");
                             if (!Settings.getInstance().getAutomaticCheckForUpdates()) {
                                 Logger.debug("[UpdateService] automatic update check is disabled");
-                                timer.cancel();
                                 return;
                             }
                             if (UpdateHandler.getInstance().checkUpdate() == 1) {
