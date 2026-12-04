@@ -102,7 +102,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             final long usableSpace = parentDir != null ? parentDir.getUsableSpace() : dbFile.getUsableSpace();
             Logger.debug(String.format("[KeyValueStore] SQLITE_FULL on %s.%s (dbSize=%d, usableSpace=%d)",
                     tableName, op, dbSize, usableSpace));
-            if (claimSqliteFullReport()) {
+            if (SQLITE_FULL_REPORTED.compareAndSet(false, true)) {
                 Sentry.withScope(scope -> {
                     scope.setLevel(SentryLevel.WARNING);
                     scope.setTag("table", tableName);
@@ -114,18 +114,6 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             return;
         }
         Logger.error(op + " failed on " + tableName, ex, getClass().getName() + "." + op + "()");
-    }
-
-    static boolean claimSqliteFullReport() {
-        return SQLITE_FULL_REPORTED.compareAndSet(false, true);
-    }
-
-    static boolean isSqliteFullReported() {
-        return SQLITE_FULL_REPORTED.get();
-    }
-
-    static void resetSqliteFullReport() {
-        SQLITE_FULL_REPORTED.set(false);
     }
 
     protected abstract List<K> getKeysThatDoNotAllowedToHaveEmptyValues();
