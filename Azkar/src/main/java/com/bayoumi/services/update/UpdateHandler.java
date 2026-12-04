@@ -101,7 +101,8 @@ public class UpdateHandler {
                     version = Constants.VERSION;
                 }
 
-                String offeredVersion = updateInfo != null ? updateInfo.getVersion() : null;
+                UpdateInfo currentUpdateInfo = updateInfo;
+                String offeredVersion = currentUpdateInfo != null ? currentUpdateInfo.getVersion() : null;
                 String skippedVersion = Settings.getInstance().getSkippedUpdateVersion();
                 if (automatic && UpdateSkipPolicy.shouldHideAutomaticPrompt(skippedVersion, offeredVersion)) {
                     Logger.info(getClass().getName() + ".showInstallPrompt(): skipping update prompt for version " + offeredVersion);
@@ -113,7 +114,7 @@ public class UpdateHandler {
                     Settings.getInstance().setSkippedUpdateVersion("");
                 }
 
-                UpdateDecision decision = BuilderUI.showUpdateDetails(UpdateHandler.getInstance().getUpdateInfo(), version);
+                UpdateDecision decision = BuilderUI.showUpdateDetails(currentUpdateInfo, version);
                 switch (decision) {
                     case UPDATE:
                         new Thread(() -> UpdateHandler.getInstance().install()).start();
