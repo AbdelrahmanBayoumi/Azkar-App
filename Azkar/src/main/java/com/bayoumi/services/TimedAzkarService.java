@@ -16,6 +16,7 @@ import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.WebUtilities;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,11 +47,12 @@ public class TimedAzkarService {
      * @param local : Language of the Dhikr (ar for Arabic, en for English)
      * @param type  : Type of Dhikr (0 for both morning and evening, 1 for morning only, 2 for evening only)
      * @return List of TimedZekrDTO objects
-     * @throws IOException : If the URI is invalid or the file is not found or can't be read
+     * @throws FileNotFoundException : If the required azkar files are missing
+     * @throws IOException           : If the file is not found or can't be read
      */
-    public static List<TimedZekrDTO> getTimedAzkar(String local, int type) throws Exception {
+    public static List<TimedZekrDTO> getTimedAzkar(String local, int type) throws IOException {
         if (!checkIfAllFilesExist()) {
-            throw new Exception("Files not found, please download the files first.");
+            throw new FileNotFoundException("Files not found, please download the files first.");
         }
         TimedZekrDTO[] timedZekrDTOS = readTimedAzkarFromFile(local);
         return filterTimedAzkarByType(timedZekrDTOS, type);
