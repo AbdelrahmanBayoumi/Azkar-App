@@ -118,8 +118,8 @@ public class FileUtils {
     }
 
     /**
-     * Deletes a directory tree best-effort. Missing paths are ignored; individual failures
-     * are logged rather than aborting the remaining cleanup.
+     * Deletes a directory tree best-effort. Missing paths are ignored; individual delete
+     * failures do not abort the remaining cleanup, and a walk failure is logged.
      *
      * @param root directory to delete
      */
@@ -136,7 +136,7 @@ public class FileUtils {
                 }
             });
         } catch (IOException ex) {
-            Logger.warn("Failed to clean temporary download directory: " + root);
+            Logger.warn("Failed to delete directory tree: " + root);
         }
     }
 
