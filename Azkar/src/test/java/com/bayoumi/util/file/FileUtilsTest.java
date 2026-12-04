@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
 
 public class FileUtilsTest {
@@ -78,6 +79,32 @@ public class FileUtilsTest {
         }
 
         Assert.assertFalse("a target that did not exist before must be removed", Files.exists(targetDir.resolve("ar.json")));
+        Assert.assertTrue("the blocking path must be left untouched", Files.isDirectory(targetDir.resolve("en.json")));
+    }
+
+    @Test
+    public void replaceFiles_doesNotRewriteTargetsWhoseMoveWasNotReached() throws Exception {
+        Path stagingDir = tempFolder.newFolder("staging").toPath();
+        Path targetDir = tempFolder.newFolder("target").toPath();
+        Path untouched = targetDir.resolve("ar.json");
+        write(stagingDir.resolve("ar.json"), "new-ar");
+        write(stagingDir.resolve("en.json"), "new-en");
+        write(untouched, "old-ar");
+        Files.createDirectory(targetDir.resolve("en.json"));
+        write(targetDir.resolve("en.json").resolve("keep"), "blocking directory");
+        final FileTime before = FileTime.fromMillis(1_000_000_000_000L);
+        Files.setLastModifiedTime(untouched, before);
+
+        try {
+            FileUtils.replaceFiles(stagingDir, Arrays.asList(targetDir.resolve("en.json"), untouched));
+            Assert.fail("A failed first move must abort the update");
+        } catch (IOException expected) {
+            // Expected: the caller must see the failure.
+        }
+
+        Assert.assertEquals("the untouched file must keep its content", "old-ar", read(untouched));
+        Assert.assertEquals("a target whose move was never attempted must not be rewritten",
+                before, Files.getLastModifiedTime(untouched));
         Assert.assertTrue("the blocking path must be left untouched", Files.isDirectory(targetDir.resolve("en.json")));
     }
 

@@ -90,8 +90,9 @@ public class FileUtils {
 
     /**
      * Replaces the given target files with the matching files from the staging directory.
-     * Existing targets are snapshotted first; if a move fails, the already-replaced targets
-     * are restored and targets that did not exist before are removed.
+     * Existing targets are snapshotted first; if a move fails, the targets already replaced
+     * are restored and targets that did not exist before are removed. Targets whose move was
+     * never attempted are left untouched.
      *
      * @param stagingDir directory containing the fresh files
      * @param targets    target files to replace; sources are resolved by file name in stagingDir
@@ -107,12 +108,14 @@ public class FileUtils {
                 absentTargets.add(target);
             }
         }
+        final List<Path> replacedTargets = new ArrayList<>();
         try {
             for (Path target : targets) {
                 moveReplacing(stagingDir.resolve(target.getFileName()), target);
+                replacedTargets.add(target);
             }
         } catch (IOException ex) {
-            restorePreviousFiles(previousFiles, absentTargets);
+            restorePreviousFiles(previousFiles, absentTargets, replacedTargets);
             throw ex;
         }
     }
@@ -140,15 +143,23 @@ public class FileUtils {
         }
     }
 
-    private static void restorePreviousFiles(Map<Path, byte[]> previousFiles, List<Path> absentTargets) {
-        for (Map.Entry<Path, byte[]> previous : previousFiles.entrySet()) {
+    private static void restorePreviousFiles(Map<Path, byte[]> previousFiles, List<Path> absentTargets,
+                                             List<Path> replacedTargets) {
+        for (Path target : replacedTargets) {
+            final byte[] previous = previousFiles.get(target);
+            if (previous == null) {
+                continue;
+            }
             try {
-                Files.write(previous.getKey(), previous.getValue());
+                Files.write(target, previous);
             } catch (IOException ex) {
-                Logger.error("Failed to restore previous file: " + previous.getKey(), ex, FileUtils.class.getName() + ".restorePreviousFiles()");
+                Logger.error("Failed to restore previous file: " + target, ex, FileUtils.class.getName() + ".restorePreviousFiles()");
             }
         }
-        for (Path target : absentTargets) {
+        for (Path target : replacedTargets) {
+            if (!absentTargets.contains(target)) {
+                continue;
+            }
             try {
                 Files.deleteIfExists(target);
             } catch (IOException ex) {
