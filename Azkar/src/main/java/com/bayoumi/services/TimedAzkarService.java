@@ -17,17 +17,11 @@ import com.bayoumi.util.web.WebUtilities;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 
 public class TimedAzkarService {
 
@@ -93,44 +87,24 @@ public class TimedAzkarService {
         final Path stagingDir = Files.createTempDirectory(targetDir, ".azkar-download-");
         try {
             downloadAndValidateReleaseFiles(version, stagingDir, locales, downloader);
-            replaceReleaseFiles(stagingDir, targetDir, locales);
+            final List<Path> targets = new ArrayList<>();
+            for (String locale : locales) {
+                targets.add(targetDir.resolve(locale + ".json"));
+            }
+            FileUtils.replaceFiles(stagingDir, targets);
         } finally {
-            deleteRecursively(stagingDir);
+            FileUtils.deleteRecursively(stagingDir);
         }
     }
 
     private static void downloadAndValidateReleaseFiles(String version, Path stagingDir, List<String> locales,
                                                         ReleaseFileDownloader downloader) throws IOException {
         for (String locale : locales) {
-            final Path stagedFile = stagingDir.resolve(locale + ".json");
-            downloader.download(releaseFileUrl(version, locale), stagedFile);
-            validateReleaseFile(stagedFile, locale);
+            final String fileName = locale + ".json";
+            final Path stagedFile = stagingDir.resolve(fileName);
+            downloader.download("https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + fileName, stagedFile);
+            validateReleaseFile(stagedFile, fileName);
         }
-    }
-
-    private static void replaceReleaseFiles(Path stagingDir, Path targetDir, List<String> locales) throws IOException {
-        final Map<Path, byte[]> previousFiles = new HashMap<>();
-        final List<Path> absentTargets = new ArrayList<>();
-        for (String locale : locales) {
-            final Path target = targetDir.resolve(locale + ".json");
-            if (Files.isRegularFile(target)) {
-                previousFiles.put(target, Files.readAllBytes(target));
-            } else if (!Files.exists(target)) {
-                absentTargets.add(target);
-            }
-        }
-        try {
-            for (String locale : locales) {
-                moveReplacing(stagingDir.resolve(locale + ".json"), targetDir.resolve(locale + ".json"));
-            }
-        } catch (IOException ex) {
-            restorePreviousFiles(previousFiles, absentTargets);
-            throw ex;
-        }
-    }
-
-    private static String releaseFileUrl(String version, String locale) {
-        return "https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + locale + ".json";
     }
 
     private static List<String> locales() {
@@ -141,60 +115,18 @@ public class TimedAzkarService {
         return locales;
     }
 
-    private static void validateReleaseFile(Path file, String locale) throws IOException {
+    private static void validateReleaseFile(Path file, String fileName) throws IOException {
         if (!Files.isRegularFile(file) || Files.size(file) == 0) {
-            throw new IOException("Downloaded release file is missing or empty: " + locale + ".json");
+            throw new IOException("Downloaded release file is missing or empty: " + fileName);
         }
         final TimedZekrDTO[] entries = new ObjectMapper().readValue(file.toFile(), TimedZekrDTO[].class);
         if (entries == null) {
-            throw new IOException("Downloaded release file is not a JSON array: " + locale + ".json");
+            throw new IOException("Downloaded release file is not a JSON array: " + fileName);
         }
         for (TimedZekrDTO entry : entries) {
             if (entry == null) {
-                throw new IOException("Downloaded release file contains a null entry: " + locale + ".json");
+                throw new IOException("Downloaded release file contains a null entry: " + fileName);
             }
-        }
-    }
-
-    private static void restorePreviousFiles(Map<Path, byte[]> previousFiles, List<Path> absentTargets) {
-        for (Map.Entry<Path, byte[]> previous : previousFiles.entrySet()) {
-            try {
-                Files.write(previous.getKey(), previous.getValue());
-            } catch (IOException ex) {
-                Logger.error("Failed to restore previous release file: " + previous.getKey(), ex, TimedAzkarService.class.getName() + ".restorePreviousFiles()");
-            }
-        }
-        for (Path target : absentTargets) {
-            try {
-                Files.deleteIfExists(target);
-            } catch (IOException ex) {
-                Logger.error("Failed to remove partially installed release file: " + target, ex, TimedAzkarService.class.getName() + ".restorePreviousFiles()");
-            }
-        }
-    }
-
-    private static void moveReplacing(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException ex) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
-
-    private static void deleteRecursively(Path root) {
-        if (root == null || !Files.exists(root)) {
-            return;
-        }
-        try (Stream<Path> paths = Files.walk(root)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException ignored) {
-                    // Best-effort cleanup; stale staging files are retried on the next download.
-                }
-            });
-        } catch (IOException ex) {
-            Logger.warn("[TimedAzkarService] Failed to clean temporary download directory: " + root);
         }
     }
 

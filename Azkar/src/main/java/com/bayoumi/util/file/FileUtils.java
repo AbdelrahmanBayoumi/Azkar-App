@@ -6,12 +6,18 @@ import com.bayoumi.util.Utility;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 public class FileUtils {
 
@@ -80,6 +86,83 @@ public class FileUtils {
             copyIfNotExist(from, to);
         }
         return Files.exists(to);
+    }
+
+    /**
+     * Replaces the given target files with the matching files from the staging directory.
+     * Existing targets are snapshotted first; if a move fails, the already-replaced targets
+     * are restored and targets that did not exist before are removed.
+     *
+     * @param stagingDir directory containing the fresh files
+     * @param targets    target files to replace; sources are resolved by file name in stagingDir
+     * @throws IOException if a move fails; targets are rolled back best-effort
+     */
+    public static void replaceFiles(Path stagingDir, List<Path> targets) throws IOException {
+        final Map<Path, byte[]> previousFiles = new HashMap<>();
+        final List<Path> absentTargets = new ArrayList<>();
+        for (Path target : targets) {
+            if (Files.isRegularFile(target)) {
+                previousFiles.put(target, Files.readAllBytes(target));
+            } else if (!Files.exists(target)) {
+                absentTargets.add(target);
+            }
+        }
+        try {
+            for (Path target : targets) {
+                moveReplacing(stagingDir.resolve(target.getFileName()), target);
+            }
+        } catch (IOException ex) {
+            restorePreviousFiles(previousFiles, absentTargets);
+            throw ex;
+        }
+    }
+
+    /**
+     * Deletes a directory tree best-effort. Missing paths are ignored; individual failures
+     * are logged rather than aborting the remaining cleanup.
+     *
+     * @param root directory to delete
+     */
+    public static void deleteRecursively(Path root) {
+        if (root == null || !Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(root)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup; stale staging files are retried on the next download.
+                }
+            });
+        } catch (IOException ex) {
+            Logger.warn("Failed to clean temporary download directory: " + root);
+        }
+    }
+
+    private static void restorePreviousFiles(Map<Path, byte[]> previousFiles, List<Path> absentTargets) {
+        for (Map.Entry<Path, byte[]> previous : previousFiles.entrySet()) {
+            try {
+                Files.write(previous.getKey(), previous.getValue());
+            } catch (IOException ex) {
+                Logger.error("Failed to restore previous file: " + previous.getKey(), ex, FileUtils.class.getName() + ".restorePreviousFiles()");
+            }
+        }
+        for (Path target : absentTargets) {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ex) {
+                Logger.error("Failed to remove partially installed file: " + target, ex, FileUtils.class.getName() + ".restorePreviousFiles()");
+            }
+        }
+    }
+
+    private static void moveReplacing(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     public static Properties getConfig() throws Exception {
