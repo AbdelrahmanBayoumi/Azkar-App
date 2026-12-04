@@ -22,39 +22,71 @@ public class DownloadResourcesController {
     private JFXProgressBar progressbar;
     private final Locale locale = Locale.getDefault();
     private boolean isFinished;
+    private int attemptId;
 
     public void updateBundle(ResourceBundle bundle) {
         title.setText(Utility.toUTF(bundle.getString("downloadingProgramResources")));
     }
 
-    public void setData(String url, String downloadedFilePath, String errorMsgKey, Stage stage, Runnable onClosedAndNotFinished) {
-        isFinished = false;
-        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
-        updateBundle(bundle);
+    public void setData(String url, String downloadedFilePath, Stage stage, Runnable onClosedAndNotFinished) {
+        setData(url, downloadedFilePath, null, stage, onClosedAndNotFinished);
+    }
 
+    public void setData(String url, String downloadedFilePath, String errorMsgKey, Stage stage, Runnable onClosedAndNotFinished) {
+        final int attempt = ++attemptId;
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        resetDialog(bundle);
+        setCloseHandler(stage, onClosedAndNotFinished);
+        new Thread(() -> {
+            try {
+                WebUtilities.downloadFile(url, downloadedFilePath, (field, fileName, bytesWritten, totalBytes) ->
+                        Platform.runLater(() -> updateProgress(attempt, fileName, bytesWritten, totalBytes)));
+                Platform.runLater(() -> closeIfCurrent(attempt, stage));
+            } catch (Exception e) {
+                Platform.runLater(() -> showErrorIfCurrent(attempt, stage, bundle, errorMsgKey));
+            }
+        }).start();
+    }
+
+    private void resetDialog(ResourceBundle bundle) {
+        isFinished = false;
+        updateBundle(bundle);
         progressbar.setProgress(0);
         fileName.setText("");
         progressText.setText("");
+    }
 
+    private void setCloseHandler(Stage stage, Runnable onClosedAndNotFinished) {
         stage.setOnCloseRequest(event -> {
             if (!isFinished && onClosedAndNotFinished != null) {
                 onClosedAndNotFinished.run();
             }
         });
-        new Thread(() -> {
-            try {
-                WebUtilities.downloadFile(url, downloadedFilePath, (field, fileName, bytesWritten, totalBytes) ->
-                        Platform.runLater(() -> {
-                            this.fileName.setText(fileName);
-                            this.progressbar.setProgress(bytesWritten / (totalBytes * 2.0));
-                            progressText.setText(ByteUtil.format((bytesWritten / 2), locale) + "/" + ByteUtil.format(totalBytes, locale)
-                                    + " (" + Utility.formatNum((bytesWritten / (totalBytes * 2.0)) * 100) + "%)");
-                        }));
-                Platform.runLater(stage::close);
-            } catch (Exception e) {
-                Platform.runLater(() -> BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString(errorMsgKey)), bundle));
-                Platform.runLater(stage::close);
-            }
-        }).start();
+    }
+
+    private void updateProgress(int attempt, String downloadedFileName, long bytesWritten, long totalBytes) {
+        if (attempt != attemptId) {
+            return;
+        }
+        fileName.setText(downloadedFileName);
+        progressbar.setProgress(bytesWritten / (totalBytes * 2.0));
+        progressText.setText(ByteUtil.format((bytesWritten / 2), locale) + "/" + ByteUtil.format(totalBytes, locale)
+                + " (" + Utility.formatNum((bytesWritten / (totalBytes * 2.0)) * 100) + "%)");
+    }
+
+    private void closeIfCurrent(int attempt, Stage stage) {
+        if (attempt == attemptId) {
+            stage.close();
+        }
+    }
+
+    private void showErrorIfCurrent(int attempt, Stage stage, ResourceBundle bundle, String errorMsgKey) {
+        if (attempt != attemptId) {
+            return;
+        }
+        if (errorMsgKey != null) {
+            BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString(errorMsgKey)), bundle);
+        }
+        stage.close();
     }
 }
