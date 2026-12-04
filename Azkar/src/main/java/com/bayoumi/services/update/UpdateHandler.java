@@ -4,7 +4,6 @@ import com.bayoumi.models.UpdateInfo;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
-import com.bayoumi.util.VersionComparator;
 import com.bayoumi.util.gui.BuilderUI;
 import com.install4j.api.launcher.ApplicationLauncher;
 import com.install4j.api.launcher.Variables;
@@ -110,14 +109,8 @@ public class UpdateHandler {
                 }
 
                 // Stale skip cleanup: when an automatic check finds a version newer than the skipped one, clear it.
-                if (automatic && !isBlank(skippedVersion) && !isBlank(offeredVersion)) {
-                    try {
-                        if (VersionComparator.isNewerVersion(offeredVersion, skippedVersion)) {
-                            Settings.getInstance().setSkippedUpdateVersion("");
-                        }
-                    } catch (RuntimeException ex) {
-                        Logger.error("Failed to compare skipped/offered versions", ex, getClass().getName() + ".showInstallPrompt()");
-                    }
+                if (automatic && UpdateSkipPolicy.shouldClearSkippedVersion(skippedVersion, offeredVersion)) {
+                    Settings.getInstance().setSkippedUpdateVersion("");
                 }
 
                 UpdateDecision decision = BuilderUI.showUpdateDetails(UpdateHandler.getInstance().getUpdateInfo(), version);
@@ -126,7 +119,7 @@ public class UpdateHandler {
                         new Thread(() -> UpdateHandler.getInstance().install()).start();
                         break;
                     case SKIP:
-                        if (!isBlank(offeredVersion)) {
+                        if (!UpdateSkipPolicy.isBlank(offeredVersion)) {
                             Settings.getInstance().setSkippedUpdateVersion(offeredVersion);
                         }
                         break;
@@ -138,10 +131,6 @@ public class UpdateHandler {
                 Logger.error(null, ex, getClass().getName() + ".showInstallPrompt()");
             }
         });
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
     }
 
 

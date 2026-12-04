@@ -18,7 +18,18 @@ public final class UpdateSkipPolicy {
         }
     }
 
-    private static boolean isBlank(String value) {
+    public static boolean shouldClearSkippedVersion(String skippedVersion, String offeredVersion) {
+        if (isBlank(skippedVersion) || isBlank(offeredVersion)) {
+            return false;
+        }
+        try {
+            return VersionComparator.isNewerVersion(offeredVersion, skippedVersion);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    static boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
     }
 }

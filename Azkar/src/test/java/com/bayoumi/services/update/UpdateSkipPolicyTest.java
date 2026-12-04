@@ -55,4 +55,35 @@ public class UpdateSkipPolicyTest {
         assertFalse(UpdateSkipPolicy.shouldHideAutomaticPrompt("1.3.1", "1.x.0"));
         assertFalse(UpdateSkipPolicy.shouldHideAutomaticPrompt(" ", " "));
     }
+
+    @Test
+    public void shouldClearSkippedVersion_blankOrNullSkipped_returnsFalse() {
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("", "1.3.2"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("   ", "1.3.2"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion(null, "1.3.2"));
+    }
+
+    @Test
+    public void shouldClearSkippedVersion_unparseableInput_returnsFalse() {
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("abc", "1.3.2"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.1", "abc"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("1.x.0", "1.3.2"));
+    }
+
+    @Test
+    public void shouldClearSkippedVersion_equalOrOlderOffered_returnsFalse() {
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.1", "1.3.1"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.2", "1.3.1"));
+    }
+
+    @Test
+    public void shouldClearSkippedVersion_offeredStrictlyNewer_returnsTrue() {
+        assertTrue(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.1", "1.3.2"));
+    }
+
+    @Test
+    public void shouldClearSkippedVersion_usesNumericComparison() {
+        assertTrue(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.9", "1.3.10"));
+        assertFalse(UpdateSkipPolicy.shouldClearSkippedVersion("1.3.10", "1.3.9"));
+    }
 }
