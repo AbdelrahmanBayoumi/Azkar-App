@@ -79,11 +79,11 @@ public class TimedAzkarService {
     }
 
     interface ReleaseFileDownloader {
-        void download(String url, Path destination) throws Exception;
+        void download(String url, Path destination) throws IOException;
     }
 
     static void downloadAndReplaceReleaseFiles(String version, Path targetDir, List<String> locales,
-                                               ReleaseFileDownloader downloader) throws Exception {
+                                               ReleaseFileDownloader downloader) throws IOException {
         Files.createDirectories(targetDir);
         final Path stagingDir = Files.createTempDirectory(targetDir, ".azkar-download-");
         try {
@@ -95,7 +95,7 @@ public class TimedAzkarService {
     }
 
     private static void downloadAndValidateReleaseFiles(String version, Path stagingDir, List<String> locales,
-                                                        ReleaseFileDownloader downloader) throws Exception {
+                                                        ReleaseFileDownloader downloader) throws IOException {
         for (String locale : locales) {
             final Path stagedFile = stagingDir.resolve(locale + ".json");
             downloader.download(releaseFileUrl(version, locale), stagedFile);
