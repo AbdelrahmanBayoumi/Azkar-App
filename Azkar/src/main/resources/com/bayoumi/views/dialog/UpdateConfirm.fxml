@@ -84,6 +84,9 @@
          </styleClass>
       </Label>
       <HBox alignment="BOTTOM_CENTER" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0">
+         <VBox.margin>
+            <Insets bottom="10.0" />
+         </VBox.margin>
          <padding>
             <Insets left="30.0" right="30.0" />
          </padding>
@@ -102,7 +105,7 @@
                </styleClass>
             </JFXButton>
             <Region HBox.hgrow="ALWAYS" />
-            <JFXButton fx:id="skipBTN" focusTraversable="false" minWidth="-Infinity" onAction="#skipAction" text="تخطي النسخة">
+            <JFXButton fx:id="skipBTN" focusTraversable="false" minWidth="-Infinity" onAction="#skipAction" text="تخطي هذا الإصدار">
                <styleClass>
                   <String fx:value="transparent-button" />
                   <String fx:value="skip-version-button" />
