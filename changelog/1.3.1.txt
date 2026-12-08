@@ -1,0 +1,17 @@
+■ الإصلاحات:
+
+- إضافة زر حذف لكل ملف صوتي مخصص للأذان في قائمة الأذان.
+- تحسين استقرار التطبيق (قراءة إصدار التحديث، إعادة المحاولة، ونوافذ الإشعارات).
+- إصلاح ظهور رسالة "التطبيق يعمل بالفعل" بشكل غير صحيح عند بدء التشغيل.
+- تحديث بيانات المناطق الزمنية في جافا المدمجة (إصلاح مواقيت الصلاة في المغرب).
+- تحديث قاعدة بيانات المدن: دول ومدن أكثر، وأسماء عربية أكثر.
+
+------------------
+
+■ Fixes:
+
+- Added a delete button on each uploaded custom Adhan audio in the Adhan list.
+- Improved stability (release version parsing, retry logging, and notification window lifecycle).
+- Fixed a false "already running" single-instance lock on startup.
+- Updated the bundled Java timezone data (fixes Morocco prayer times).
+- Updated the locations database: more countries and cities, more Arabic names.
