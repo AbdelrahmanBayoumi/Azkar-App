@@ -87,34 +87,36 @@ public class AbsoluteAzkarIO {
     public static ImportSummary importIntoDatabase(Connection connection, List<String> candidates) throws SQLException {
         Objects.requireNonNull(connection, "connection must not be null");
         Objects.requireNonNull(candidates, "candidates must not be null");
-        Set<String> existingTexts = loadExistingTexts(connection);
+        synchronized (connection) {
+            Set<String> existingTexts = loadExistingTexts(connection);
 
-        int addedCount = 0;
-        int skippedCount = 0;
-        boolean previousAutoCommit = connection.getAutoCommit();
-        connection.setAutoCommit(false);
-        try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
-            for (String candidate : candidates) {
-                String trimmed = candidate == null ? "" : candidate.trim();
-                if (trimmed.isEmpty()) {
-                    continue;
+            int addedCount = 0;
+            int skippedCount = 0;
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
+                for (String candidate : candidates) {
+                    String trimmed = candidate == null ? "" : candidate.trim();
+                    if (trimmed.isEmpty()) {
+                        continue;
+                    }
+                    if (existingTexts.add(trimmed)) {
+                        insertStatement.setString(1, trimmed);
+                        insertStatement.addBatch();
+                        addedCount++;
+                    } else {
+                        skippedCount++;
+                    }
                 }
-                if (existingTexts.add(trimmed)) {
-                    insertStatement.setString(1, trimmed);
-                    insertStatement.addBatch();
-                    addedCount++;
-                } else {
-                    skippedCount++;
-                }
+                insertStatement.executeBatch();
+                connection.commit();
+                return new ImportSummary(addedCount, skippedCount);
+            } catch (SQLException ex) {
+                connection.rollback();
+                throw ex;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
             }
-            insertStatement.executeBatch();
-            connection.commit();
-            return new ImportSummary(addedCount, skippedCount);
-        } catch (SQLException ex) {
-            connection.rollback();
-            throw ex;
-        } finally {
-            connection.setAutoCommit(previousAutoCommit);
         }
     }
 

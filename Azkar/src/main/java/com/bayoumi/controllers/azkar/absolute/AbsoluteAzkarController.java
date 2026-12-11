@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
@@ -127,10 +128,22 @@ public class AbsoluteAzkarController implements Initializable {
         if (targetFile == null) {
             return;
         }
+        File resolvedTarget = ensureExportExtension(targetFile, fileChooser.getSelectedExtensionFilter());
         List<String> azkarSnapshot = AbsoluteZekr.absoluteZekrObservableList.stream()
                 .map(AbsoluteZekr::getText)
                 .collect(Collectors.toList());
-        new Thread(() -> runExportTask(azkarSnapshot, targetFile)).start();
+        new Thread(() -> runExportTask(azkarSnapshot, resolvedTarget)).start();
+    }
+
+    private File ensureExportExtension(File file, FileChooser.ExtensionFilter selectedFilter) {
+        String lowerName = file.getName().toLowerCase(Locale.ROOT);
+        if (lowerName.endsWith(".csv") || lowerName.endsWith(".txt")) {
+            return file;
+        }
+        String extension = selectedFilter != null && selectedFilter.getExtensions().contains("*.txt")
+                ? ".txt"
+                : ".csv";
+        return new File(file.getParentFile(), file.getName() + extension);
     }
 
     private FileChooser createAzkarFileChooser(String title) {
