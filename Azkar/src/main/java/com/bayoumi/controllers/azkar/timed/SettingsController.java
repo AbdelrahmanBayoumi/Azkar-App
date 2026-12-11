@@ -4,8 +4,10 @@ import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Utility;
+import com.jfoenix.controls.JFXCheckBox;
 import com.jfoenix.controls.JFXDialog;
 import javafx.fxml.FXML;
+import javafx.geometry.NodeOrientation;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
@@ -25,12 +27,16 @@ public class SettingsController {
     private Text textPreview;
     @FXML
     private Button minimizeFontButton;
+    @FXML
+    private JFXCheckBox closeOnCompletionCheckBox;
 
     private JFXDialog dialog;
     private boolean isChanged = false;
 
     private void updateBundle(ResourceBundle bundle) {
         changeFontSizeLabel.setText(Utility.toUTF(bundle.getString("settings.azkar.changeFontSize")));
+        closeOnCompletionCheckBox.setText(Utility.toUTF(bundle.getString("settings.azkar.closeOnCompletion")));
+        closeOnCompletionCheckBox.setNodeOrientation(NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir"))));
     }
 
     public void setData(JFXDialog dialog, Runnable onCloseAction) {
@@ -39,6 +45,7 @@ public class SettingsController {
 
         textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, Settings.getInstance().getAzkarSettings().getTimedAzkarFontSize()));
         fontSizeLabel.setText(String.valueOf(Settings.getInstance().getAzkarSettings().getTimedAzkarFontSize()));
+        closeOnCompletionCheckBox.setSelected(Settings.getInstance().getAzkarSettings().isCloseTimedAzkarOnCompletion());
 
         dialog.setOnDialogClosed(event -> {
             if (isChanged) {
@@ -65,6 +72,12 @@ public class SettingsController {
         textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, (textPreview.getFont().getSize() - 1) < 10 ? 10 : textPreview.getFont().getSize() - 1));
         fontSizeLabel.setText(String.valueOf((int) textPreview.getFont().getSize()));
         new Thread(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize((int) textPreview.getFont().getSize())).start();
+    }
+
+    @FXML
+    private void onCloseOnCompletionChange() {
+        boolean selected = closeOnCompletionCheckBox.isSelected();
+        new Thread(() -> Settings.getInstance().getAzkarSettings().setCloseTimedAzkarOnCompletion(selected)).start();
     }
 
     @FXML
