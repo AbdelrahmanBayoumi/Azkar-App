@@ -139,7 +139,7 @@ public class TimedAzkarController implements Initializable {
     }
 
     private void goToPrevious() {
-        if (currentIndex > 0) {
+        if (!closingOnCompletion && currentIndex > 0) {
             currentIndex--;
             setValuesForCurrentIndex();
         }
@@ -156,7 +156,7 @@ public class TimedAzkarController implements Initializable {
     }
 
     private void goToNext() {
-        if (currentIndex < timedAzkarList.size() - 1) {
+        if (!closingOnCompletion && currentIndex < timedAzkarList.size() - 1) {
             currentIndex++;
             setValuesForCurrentIndex();
         }
