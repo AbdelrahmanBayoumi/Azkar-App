@@ -9,10 +9,13 @@ import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.Event;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ResourceBundle;
@@ -33,15 +36,37 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         delete.setOnAction(this::delete);
     }
 
+    public static void deleteAllFromDatabase(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr;")) {
+            statement.executeUpdate();
+        }
+    }
+
+    public static void deleteAll() {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        if (!BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("deleteAllAzkarWarning")))) {
+            return;
+        }
+        new Thread(() -> {
+            try {
+                deleteAllFromDatabase(DatabaseManager.getInstance().con);
+                Platform.runLater(AbsoluteZekr::fetchData);
+            } catch (SQLException ex) {
+                Logger.error(null, ex, AbsoluteZekr.class.getName() + ".deleteAll()");
+            }
+        }).start();
+    }
+
     public static void returnDefault() {
         try {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")))) {
                 DatabaseManager databaseManager = DatabaseManager.getInstance();
-                // delete all current values
-                databaseManager.con.prepareStatement("DELETE FROM absolute_zekr;").executeUpdate();
+                deleteAllFromDatabase(databaseManager.con);
                 // reset default values
-                databaseManager.con.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;").execute();
+                try (PreparedStatement insertStatement = databaseManager.con.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                    insertStatement.execute();
+                }
                 fetchData();
             }
         } catch (Exception ex) {

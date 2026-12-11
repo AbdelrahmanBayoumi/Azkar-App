@@ -9,6 +9,7 @@ import com.jfoenix.controls.JFXTextField;
 import com.jfoenix.controls.JFXTreeTableView;
 import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
+import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
@@ -27,7 +28,7 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private Label absoluteAzkar;
     @FXML
-    private JFXButton returnToDefaultBTN, addButton;
+    private JFXButton returnToDefaultBTN, deleteAllBTN, addButton;
     @FXML
     private JFXTextField newZekr;
     @FXML
@@ -41,6 +42,7 @@ public class AbsoluteAzkarController implements Initializable {
 
     public void updateBundle(ResourceBundle bundle) {
         returnToDefaultBTN.setText(Utility.toUTF(bundle.getString("retrieveDefaultAzkar")));
+        deleteAllBTN.setText(Utility.toUTF(bundle.getString("deleteAllAzkar")));
         addButton.setText(Utility.toUTF(bundle.getString("add")));
         absoluteAzkar.setText(Utility.toUTF(bundle.getString("absoluteAzkar")));
         newZekr.setPromptText(Utility.toUTF(bundle.getString("zekr")));
@@ -56,8 +58,14 @@ public class AbsoluteAzkarController implements Initializable {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
         tableConfiguration();
         AbsoluteZekr.fetchData();
-        returnToDefaultBTN.setOnMouseEntered(event -> returnToDefaultBTN.setContentDisplay(ContentDisplay.LEFT));
-        returnToDefaultBTN.setOnMouseExited(event -> returnToDefaultBTN.setContentDisplay(ContentDisplay.GRAPHIC_ONLY));
+        setupExpandOnHover(returnToDefaultBTN);
+        setupExpandOnHover(deleteAllBTN);
+        deleteAllBTN.disableProperty().bind(Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList));
+    }
+
+    private void setupExpandOnHover(JFXButton button) {
+        button.setOnMouseEntered(event -> button.setContentDisplay(ContentDisplay.LEFT));
+        button.setOnMouseExited(event -> button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY));
     }
 
     private void tableConfiguration() {
@@ -82,5 +90,10 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private void returnToDefault() {
         AbsoluteZekr.returnDefault();
+    }
+
+    @FXML
+    private void deleteAll() {
+        AbsoluteZekr.deleteAll();
     }
 }
