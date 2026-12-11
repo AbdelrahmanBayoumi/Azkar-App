@@ -27,7 +27,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
@@ -58,7 +57,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private VBox root, periodBox;
     @FXML
-    private JFXComboBox<Pos> posComboBox;
+    private JFXComboBox<NotificationPosition> posComboBox;
     @FXML
     private JFXButton highFrequency, midFrequency, lowFrequency, rearFrequency;
     @FXML
@@ -178,8 +177,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         });
 
         notificationSettings = Settings.getInstance().getNotificationSettings();
-        posComboBox.setItems(FXCollections.observableArrayList(Pos.TOP_RIGHT, Pos.BOTTOM_RIGHT, Pos.TOP_LEFT, Pos.BOTTOM_LEFT, Pos.CENTER));
-        posComboBox.setValue(notificationSettings.getPosition());
+        posComboBox.setItems(FXCollections.observableArrayList(NotificationPosition.values()));
+        posComboBox.setValue(notificationSettings.getSelectedPosition());
         if (Settings.getInstance().getLanguage().equals(Language.Arabic)) {
             posComboBox.setConverter(NotificationSettings.posArabicConverter());
         } else {
@@ -340,7 +339,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void selectPosition() {
-        notificationSettings.setPosition(posComboBox.getValue());
+        notificationSettings.setSelectedPosition(posComboBox.getValue());
     }
 
     @FXML
