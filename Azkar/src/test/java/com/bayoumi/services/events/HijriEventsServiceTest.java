@@ -12,7 +12,6 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class HijriEventsServiceTest {
@@ -94,13 +93,22 @@ public class HijriEventsServiceTest {
         ResourceBundle arBundle = ResourceBundle.getBundle("bundles.language", new Locale("ar"));
         ResourceBundle enBundle = ResourceBundle.getBundle("bundles.language", new Locale("en"));
 
-        assertFalse(HijriEventsService.formatCountdown(0, arBundle).isEmpty());
+        assertEquals("اليوم", HijriEventsService.formatCountdown(0, arBundle));
+        assertEquals("غدًا", HijriEventsService.formatCountdown(1, arBundle));
+        assertEquals("بعد يومين", HijriEventsService.formatCountdown(2, arBundle));
+        assertEquals("بعد 5 أيام", HijriEventsService.formatCountdown(5, arBundle));
+        assertEquals("بعد 15 يوم", HijriEventsService.formatCountdown(15, arBundle));
+
         assertEquals("Today", HijriEventsService.formatCountdown(0, enBundle));
         assertEquals("Tomorrow", HijriEventsService.formatCountdown(1, enBundle));
+        assertEquals("In 2 days", HijriEventsService.formatCountdown(2, enBundle));
         assertEquals("In 5 days", HijriEventsService.formatCountdown(5, enBundle));
+        assertEquals("In 15 days", HijriEventsService.formatCountdown(15, enBundle));
 
         HijriEvent event = new HijriEvent("hijriEvent.eidAlFitr", 1447, 10, 1, LocalDate.of(2026, 3, 20), 10);
-        assertFalse(HijriEventsService.formatHijriDate(event, new Locale("ar")).isEmpty());
-        assertFalse(HijriEventsService.formatGregorianDate(event.getGregorianDate(), new Locale("en")).isEmpty());
+        String hijriArabic = HijriEventsService.formatHijriDate(event, new Locale("ar"));
+        assertTrue("Expected Hijri day & year in: " + hijriArabic,
+                hijriArabic.startsWith("01 ") && hijriArabic.endsWith(" 1447") && hijriArabic.contains("شوال"));
+        assertEquals("20 March 2026", HijriEventsService.formatGregorianDate(event.getGregorianDate(), Locale.ENGLISH));
     }
 }
