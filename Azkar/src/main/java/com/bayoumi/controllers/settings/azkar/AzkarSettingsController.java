@@ -87,7 +87,6 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         this.bundle = bundle;
         hourPlurality.setText(Utility.toUTF(bundle.getString("oneHour")));
         minPlurality.setText(Utility.toUTF(bundle.getString("oneMinute")));
-        secondPlurality.setText(Utility.toUTF(bundle.getString("seconds")));
         choosePeriod.setText(Utility.toUTF(bundle.getString("settings.azkar.choosePeriod")));
         highFrequency.setText(Utility.toUTF(bundle.getString("azkar.period.high")));
         midFrequency.setText(Utility.toUTF(bundle.getString("azkar.period.mid")));
@@ -110,6 +109,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         minuteLabelForMorningAzkar.setText(Utility.toUTF(bundle.getString("oneMinute")));
         minuteLabelForNightAzkar.setText(Utility.toUTF(bundle.getString("oneMinute")));
 
+        int currentDuration = azkarSettings != null ? azkarSettings.getAzkarDuration() : 10;
+        secondPlurality.setText(ArabicNumeralDiscrimination.secondsArabicPlurality(bundle, currentDuration));
         PopOverUtil.init(goToAzkarDBButton, (Utility.toUTF(bundle.getString("settings.azkar.azkarDatabaseButtonNote"))));
     }
 
@@ -132,7 +133,24 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         IntegerSpinner.init(azkarPeriod_hour);
         azkarPeriod.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1));
         azkarPeriod_hour.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0));
-        azkarDuration.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 60, 10, 5));
+        IntegerSpinner.init(azkarDuration);
+        azkarDuration.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(
+                AzkarSettings.MIN_AZKAR_DURATION_SECONDS,
+                AzkarSettings.MAX_AZKAR_DURATION_SECONDS,
+                10,
+                1
+        ));
+        azkarDuration.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null) {
+                updateAzkarDuration(newValue);
+            }
+        });
+        azkarDuration.setOnKeyReleased(event -> {
+            int parsedSeconds = Utility.parseIntOrZero(azkarDuration.getEditor().getText());
+            if (parsedSeconds >= AzkarSettings.MIN_AZKAR_DURATION_SECONDS) {
+                updateAzkarDuration(AzkarSettings.clampAzkarDuration(parsedSeconds));
+            }
+        });
         azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
         azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
         azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
@@ -189,6 +207,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
         azkarDuration.getValueFactory().setValue(azkarSettings.getAzkarDuration());
+        int currentDuration = azkarSettings != null ? azkarSettings.getAzkarDuration() : 10;
+        secondPlurality.setText(ArabicNumeralDiscrimination.secondsArabicPlurality(bundle, currentDuration));
 
         morningAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getMorningAzkarReminder());
         nightAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getNightAzkarReminder());
@@ -451,8 +471,16 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void onAzkarDurationChange() {
-        secondPlurality.setText(ArabicNumeralDiscrimination.secondsArabicPlurality(bundle));
-        azkarSettings.setAzkarDuration(azkarDuration.getValueFactory().getValue());
+        Integer currentSeconds = azkarDuration.getValueFactory().getValue();
+        if (currentSeconds != null) {
+            updateAzkarDuration(currentSeconds);
+        }
+    }
+
+    private void updateAzkarDuration(int seconds) {
+        int clampedSeconds = AzkarSettings.clampAzkarDuration(seconds);
+        secondPlurality.setText(ArabicNumeralDiscrimination.secondsArabicPlurality(bundle, clampedSeconds));
+        azkarSettings.setAzkarDuration(clampedSeconds);
     }
 
 }

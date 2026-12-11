@@ -112,7 +112,7 @@
                         <HBox alignment="CENTER" spacing="5.0" />
                         <HBox alignment="CENTER" spacing="5.0">
                            <children>
-                              <Spinner fx:id="azkarDuration" focusTraversable="false" onMouseClicked="#onAzkarDurationChange" prefWidth="90.0" />
+                              <Spinner fx:id="azkarDuration" editable="true" focusTraversable="false" onMouseClicked="#onAzkarDurationChange" prefWidth="90.0" />
                               <Label fx:id="secondPlurality" text="الثانيه" textAlignment="CENTER" wrapText="true">
                                  <styleClass>
                                     <String fx:value="_18" />
