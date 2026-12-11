@@ -1,10 +1,12 @@
 package com.bayoumi.controllers.notification;
 
+import com.bayoumi.models.settings.NotificationSize;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.gui.ClickHandlerAndIgnoreDrag;
 import com.bayoumi.util.gui.Draggable;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -51,8 +53,16 @@ public class NotificationsControlsFXController implements Initializable {
     }
 
     public void setData(String msg, Image image) {
+        NotificationSize size = Settings.getInstance().getNotificationSettings().getNotificationSize();
+        parent.setMinWidth(size.getMinWidth());
+        parent.setMaxWidth(size.getMaxWidth());
+        notificationBox.setMinWidth(size.getMinWidth());
+        notificationBox.setMaxWidth(size.getMaxWidth());
+        notificationBox.setPadding(new Insets(size.getPadding()));
+        this.text.setMaxWidth(size.getTextMaxWidth());
         this.text.setText(msg);
-        this.text.setStyle("-fx-text-fill: " + Settings.getInstance().getNotificationSettings().getTextColor() + ";");
+        this.text.setStyle("-fx-text-fill: " + Settings.getInstance().getNotificationSettings().getTextColor()
+                + "; -fx-font-size: " + size.getFontSize() + ";");
         if (image != null) {
             ImageView imageView = new ImageView(image);
             imageView.setFitHeight(50);

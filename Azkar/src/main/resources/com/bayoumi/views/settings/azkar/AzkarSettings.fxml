@@ -210,6 +210,19 @@
                                     </HBox>
                                 </children>
                             </HBox>
+                            <HBox>
+                                <children>
+                                    <JFXComboBox fx:id="sizeComboBox" labelFloat="true" maxWidth="1.7976931348623157E308" onAction="#selectNotificationSize" prefWidth="300.0" promptText="حجم التنبيه" style="-fx-font-size: 17;" HBox.hgrow="ALWAYS">
+                                        <cursor>
+                                            <Cursor fx:constant="HAND" />
+                                        </cursor>
+                                        <styleClass>
+                                            <String fx:value="combo-box-normal" />
+                                            <String fx:value="font-text-bold" />
+                                        </styleClass>
+                                    </JFXComboBox>
+                                </children>
+                            </HBox>
                         </children>
                         <padding>
                             <Insets bottom="20.0" left="20.0" right="20.0" top="15.0" />
