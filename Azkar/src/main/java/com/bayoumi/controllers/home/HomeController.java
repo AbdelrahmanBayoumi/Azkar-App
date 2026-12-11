@@ -3,6 +3,7 @@ package com.bayoumi.controllers.home;
 import com.batoulapps.adhan.Prayer;
 import com.batoulapps.adhan.PrayerTimes;
 import com.bayoumi.Launcher;
+import com.bayoumi.controllers.azkar.sebha.SebhaController;
 import com.bayoumi.controllers.azkar.timed.TimedAzkarController;
 import com.bayoumi.controllers.home.periods.AzkarPeriodsController;
 import com.bayoumi.controllers.home.prayertimes.PrayerTimesController;
@@ -75,7 +76,7 @@ public class HomeController implements Initializable {
     @FXML
     private StackPane stackPane;
     @FXML
-    private Button morningAzkarButton, nightAzkarButton, settingsButton;
+    private Button morningAzkarButton, nightAzkarButton, sebhaButton, settingsButton;
     @FXML
     private HBox mainContainer, remainingTimeBox;
 
@@ -160,6 +161,7 @@ public class HomeController implements Initializable {
         timeNow.setText(Utility.toUTF(bundle.getString("time.now")));
         morningAzkarButton.setText(Utility.toUTF(bundle.getString("morningAzkar")));
         nightAzkarButton.setText(Utility.toUTF(bundle.getString("nightAzkar")));
+        sebhaButton.setText(Utility.toUTF(bundle.getString("sebha.title")));
         settingsButton.setText(Utility.toUTF(bundle.getString("settings")));
     }
 
@@ -241,6 +243,21 @@ public class HomeController implements Initializable {
             stage.showAndWait();
         } catch (Exception e) {
             Logger.error(null, e, getClass().getName() + ".showTimedAzkar()");
+        }
+    }
+
+    @FXML
+    public void goToSebha() {
+        try {
+            final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.Sebha.toString()));
+            final Scene scene = new Scene(fxmlLoader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            final Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("sebha.title")));
+            ((SebhaController) fxmlLoader.getController()).attachStageCloseHook(stage);
+            HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
+            stage.showAndWait();
+        } catch (Exception e) {
+            Logger.error(null, e, getClass().getName() + ".goToSebha()");
         }
     }
 
