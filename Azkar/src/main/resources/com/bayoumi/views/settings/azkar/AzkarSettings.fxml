@@ -101,28 +101,41 @@
                             </HBox>
                         </VBox>
                         <Separator />
-                  <HBox fx:id="azkarDurationBox" alignment="CENTER" spacing="5.0">
+                  <VBox fx:id="azkarDurationBox" alignment="CENTER" spacing="10.0">
                      <children>
-                        <Label fx:id="zekrDurationEvery" text="وقت ظهور الذكر ب(الثانيه):" textAlignment="CENTER" wrapText="true">
-                           <styleClass>
-                              <String fx:value="_18" />
-                              <String fx:value="font-text-bold" />
-                           </styleClass>
-                        </Label>
-                        <HBox alignment="CENTER" spacing="5.0" />
                         <HBox alignment="CENTER" spacing="5.0">
                            <children>
-                              <Spinner fx:id="azkarDuration" focusTraversable="false" onMouseClicked="#onAzkarDurationChange" prefWidth="90.0" />
-                              <Label fx:id="secondPlurality" text="الثانيه" textAlignment="CENTER" wrapText="true">
+                              <Label fx:id="zekrDurationEvery" text="وقت ظهور الذكر ب(الثانيه):" textAlignment="CENTER" wrapText="true">
                                  <styleClass>
                                     <String fx:value="_18" />
                                     <String fx:value="font-text-bold" />
                                  </styleClass>
                               </Label>
+                              <HBox alignment="CENTER" spacing="5.0" />
+                              <HBox alignment="CENTER" spacing="5.0">
+                                 <children>
+                                    <Spinner fx:id="azkarDuration" focusTraversable="false" onMouseClicked="#onAzkarDurationChange" prefWidth="90.0" />
+                                    <Label fx:id="secondPlurality" text="الثانيه" textAlignment="CENTER" wrapText="true">
+                                       <styleClass>
+                                          <String fx:value="_18" />
+                                          <String fx:value="font-text-bold" />
+                                       </styleClass>
+                                    </Label>
+                                 </children>
+                              </HBox>
                            </children>
                         </HBox>
+                        <JFXCheckBox fx:id="autoAzkarDurationCheckBox" focusTraversable="false" nodeOrientation="LEFT_TO_RIGHT" onAction="#onAutoAzkarDurationChange" text="حساب مدة الظهور تلقائيًا حسب طول الذكر">
+                           <cursor>
+                              <Cursor fx:constant="HAND" />
+                           </cursor>
+                           <styleClass>
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_15" />
+                           </styleClass>
+                        </JFXCheckBox>
                      </children>
-                  </HBox>
+                  </VBox>
                   <Separator layoutX="30.0" layoutY="133.0" />
                         <JFXCheckBox fx:id="stopAzkar" focusTraversable="false" nodeOrientation="LEFT_TO_RIGHT" onAction="#onStopAzkarChange" text="وقف الظهور التلقائي للأذكار">
                             <font>

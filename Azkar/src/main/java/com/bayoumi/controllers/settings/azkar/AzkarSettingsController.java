@@ -15,6 +15,7 @@ import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.gui.notfication.Notification;
 import com.bayoumi.util.gui.notfication.NotificationAudio;
 import com.bayoumi.util.gui.notfication.NotificationContent;
+import com.bayoumi.util.gui.notfication.NotificationDurationCalculator;
 import com.bayoumi.util.time.ArabicNumeralDiscrimination;
 import com.jfoenix.controls.*;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
@@ -64,7 +65,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private Spinner<Integer> azkarPeriod, azkarPeriod_hour, morningAzkarTimeSpinner, nightAzkarTimeSpinner, azkarDuration;
     @FXML
-    private JFXCheckBox stopAzkar;
+    private JFXCheckBox stopAzkar, autoAzkarDurationCheckBox;
     @FXML
     private JFXComboBox<String> azkarAlarmComboBox;
     @FXML
@@ -74,7 +75,9 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private JFXSlider volumeSlider;
     @FXML
-    private HBox volumeBox, azkarDurationBox;
+    private HBox volumeBox;
+    @FXML
+    private VBox azkarDurationBox;
     @FXML
     private JFXToggleButton morningAzkarTimeToggle, nightAzkarTimeToggle;
     @FXML
@@ -96,6 +99,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         zakrAppearEvery.setText(Utility.toUTF(bundle.getString("settings.azkar.zakrAppearEvery")) + ":");
         zekrDurationEvery.setText(Utility.toUTF(bundle.getString("settings.azkar.zekrDurationEvery")) + ":");
         stopAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.stopTheAutomaticAppearanceOfAzkar")));
+        autoAzkarDurationCheckBox.setText(Utility.toUTF(bundle.getString("settings.azkar.autoDuration")));
         goToAzkarDBButton.setText(Utility.toUTF(bundle.getString("settings.azkar.azkarDatabase")));
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
@@ -127,6 +131,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
         periodBox.disableProperty().bind(stopAzkar.selectedProperty());
         azkarDurationBox.disableProperty().bind(stopAzkar.selectedProperty());
+        azkarDuration.disableProperty().bind(autoAzkarDurationCheckBox.selectedProperty());
         // init Spinner Values
         IntegerSpinner.init(azkarPeriod);
         IntegerSpinner.init(azkarPeriod_hour);
@@ -189,6 +194,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
         azkarDuration.getValueFactory().setValue(azkarSettings.getAzkarDuration());
+        autoAzkarDurationCheckBox.setSelected(azkarSettings.isAutoAzkarDuration());
 
         morningAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getMorningAzkarReminder());
         nightAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getNightAzkarReminder());
@@ -365,10 +371,15 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
                 image = new Image("/com/bayoumi/images/Kaaba.png");
             }
             try {
-                Notification.create(new NotificationContent(AbsoluteZekr.absoluteZekrObservableList.get(
-                                new Random().nextInt(AbsoluteZekr.absoluteZekrObservableList.size())).getText(),
-                                image),
+                String zekrText = AbsoluteZekr.absoluteZekrObservableList.get(
+                        new Random().nextInt(AbsoluteZekr.absoluteZekrObservableList.size())).getText();
+                int durationSeconds = NotificationDurationCalculator.resolveDurationSeconds(
+                        azkarSettings.isAutoAzkarDuration(),
                         azkarSettings.getAzkarDuration(),
+                        zekrText
+                );
+                Notification.create(new NotificationContent(zekrText, image),
+                        durationSeconds,
                         notificationSettings.getPosition(),
                         null,
                         new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume()));
@@ -447,6 +458,11 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         } else {
             toggleButton.setText(Utility.toUTF(bundle.getString("settings.azkar.noReminder")));
         }
+    }
+
+    @FXML
+    private void onAutoAzkarDurationChange() {
+        azkarSettings.setAutoAzkarDuration(autoAzkarDurationCheckBox.isSelected());
     }
 
     @FXML

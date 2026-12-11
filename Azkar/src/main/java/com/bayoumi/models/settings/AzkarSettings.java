@@ -21,6 +21,7 @@ public class AzkarSettings extends Observable {
     private int timedAzkarFontSize;
     private int prayerVolume;
     private int azkarDuration;
+    private boolean autoAzkarDuration;
 
     protected AzkarSettings() {
         loadSettings();
@@ -41,6 +42,7 @@ public class AzkarSettings extends Observable {
         this.prayerVolume = Preferences.getInstance().getInt(PreferencesType.PRAYER_VOLUME);
         this.timedAzkarFontSize = Preferences.getInstance().getInt(PreferencesType.TIMED_AZKAR_FONT_SIZE);
         this.azkarDuration = Preferences.getInstance().getInt(PreferencesType.AZKAR_DURATION);
+        this.autoAzkarDuration = Preferences.getInstance().getBoolean(PreferencesType.AUTO_AZKAR_DURATION);
 
     }
 
@@ -185,6 +187,16 @@ public class AzkarSettings extends Observable {
         this.azkarDuration = azkarDuration;
         // 2. save value to DB
         Preferences.getInstance().set(PreferencesType.AZKAR_DURATION, azkarDuration + "");
+    }
+
+    public boolean isAutoAzkarDuration() {
+        return autoAzkarDuration;
+    }
+
+    public void setAutoAzkarDuration(boolean autoAzkarDuration) {
+        setChanged();
+        this.autoAzkarDuration = autoAzkarDuration;
+        Preferences.getInstance().set(PreferencesType.AUTO_AZKAR_DURATION, String.valueOf(autoAzkarDuration));
     }
 
     public int getVolume() {
