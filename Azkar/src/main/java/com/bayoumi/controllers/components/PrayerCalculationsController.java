@@ -5,6 +5,7 @@ import com.bayoumi.models.settings.PrayerTimeSettings;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.PopOverUtil;
+import com.bayoumi.util.prayertimes.CalculationMethodInfoUtil;
 import com.bayoumi.util.time.ArabicNumeralDiscrimination;
 import com.bayoumi.util.time.Utilities;
 import com.jfoenix.controls.JFXCheckBox;
@@ -72,6 +73,7 @@ public class PrayerCalculationsController implements Initializable {
 
         prayerTimeDiffNoteHeader.setText(Utility.toUTF(bundle.getString("prayerTimeDiffNoteHeader")));
         prayerTimeDiffNoteText.setText(Utility.toUTF(bundle.getString("prayerTimeDiffNoteText")));
+        updateMethodInfoPopOver();
     }
 
     public void setData() {
@@ -160,7 +162,18 @@ public class PrayerCalculationsController implements Initializable {
         if (methodComboBox.getValue() != null) {
             prayerTimeSettings.setMethod(methodComboBox.getValue());
             prayerTimeSettings.handleNotifyObservers();
+            updateMethodInfoPopOver();
         }
+    }
+
+    private void updateMethodInfoPopOver() {
+        if (bundle == null) {
+            return;
+        }
+        PrayerTimeSettings.Method selected = methodComboBox.getValue() != null
+                ? methodComboBox.getValue()
+                : (prayerTimeSettings != null ? prayerTimeSettings.getMethod() : null);
+        PopOverUtil.init(calculationMethodText, CalculationMethodInfoUtil.formatMethodDescription(selected, bundle));
     }
 
     @FXML

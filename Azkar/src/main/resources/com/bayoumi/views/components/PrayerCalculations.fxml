@@ -26,11 +26,14 @@
     <children>
         <HBox alignment="CENTER" prefHeight="24.0" prefWidth="524.0" spacing="15.0">
             <children>
-                <Label fx:id="calculationMethodText" minWidth="285.0" text="طرق الحساب لصلاة الفجر والعشاء" textAlignment="CENTER" wrapText="true">
+                <Label fx:id="calculationMethodText" contentDisplay="RIGHT" graphicTextGap="14.0" minWidth="285.0" text="طرق الحساب لصلاة الفجر والعشاء" textAlignment="CENTER" wrapText="true">
                     <styleClass>
                         <String fx:value="font-text-bold" />
                         <String fx:value="_18" />
                     </styleClass>
+                    <graphic>
+                        <FontAwesomeIconView glyphName="INFO_CIRCLE" size="22" />
+                    </graphic>
                 </Label>
                 <VBox alignment="CENTER" HBox.hgrow="ALWAYS">
                     <children>
