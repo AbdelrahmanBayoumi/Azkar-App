@@ -26,6 +26,7 @@ import java.net.URL;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 public class ExportPrayerTimesController implements Initializable {
@@ -77,6 +78,10 @@ public class ExportPrayerTimesController implements Initializable {
     }
 
     private DateRange validateDateRange() {
+        if (!commitDatePickerInput(startDatePicker) || !commitDatePickerInput(endDatePicker)) {
+            showError(Utility.toUTF(bundle.getString("prayerTimesExport.errorInvalidRange")));
+            return null;
+        }
         LocalDate start = startDatePicker.getValue();
         LocalDate end = endDatePicker.getValue();
         if (start == null || end == null || end.isBefore(start)) {
@@ -91,6 +96,22 @@ public class ExportPrayerTimesController implements Initializable {
         return DateRange.of(start, end);
     }
 
+    private boolean commitDatePickerInput(DatePicker picker) {
+        String text = picker.getEditor().getText();
+        if (text == null || text.trim().isEmpty()) {
+            return picker.getValue() != null;
+        }
+        try {
+            LocalDate parsed = picker.getConverter().fromString(text);
+            if (parsed != null) {
+                picker.setValue(parsed);
+            }
+            return picker.getValue() != null;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     private File chooseOutputFile() {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle(Utility.toUTF(bundle.getString("prayerTimesExport.title")));
@@ -98,7 +119,11 @@ public class ExportPrayerTimesController implements Initializable {
         fileChooser.getExtensionFilters().add(
                 new FileChooser.ExtensionFilter("iCalendar (*.ics)", "*.ics")
         );
-        return fileChooser.showSaveDialog(root.getScene().getWindow());
+        File selected = fileChooser.showSaveDialog(root.getScene().getWindow());
+        if (selected != null && !selected.getName().toLowerCase(Locale.ROOT).endsWith(".ics")) {
+            return new File(selected.getParentFile(), selected.getName() + ".ics");
+        }
+        return selected;
     }
 
     private void writeCalendarFile(DateRange dateRange, File targetFile) {
