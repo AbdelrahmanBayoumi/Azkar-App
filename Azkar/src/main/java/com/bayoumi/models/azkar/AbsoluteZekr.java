@@ -13,6 +13,7 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.Event;
+import javafx.scene.control.Alert;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -49,10 +50,18 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         }
         new Thread(() -> {
             try {
-                deleteAllFromDatabase(DatabaseManager.getInstance().con);
+                Connection connection = DatabaseManager.getInstance().con;
+                synchronized (connection) {
+                    deleteAllFromDatabase(connection);
+                }
                 Platform.runLater(AbsoluteZekr::fetchData);
             } catch (SQLException ex) {
                 Logger.error(null, ex, AbsoluteZekr.class.getName() + ".deleteAll()");
+                Platform.runLater(() -> BuilderUI.showOkAlert(
+                        Alert.AlertType.ERROR,
+                        Utility.toUTF(bundle.getString("deleteAllAzkarError")),
+                        bundle
+                ));
             }
         }).start();
     }
