@@ -9,9 +9,11 @@ import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.ComboBoxAutoComplete;
+import com.bayoumi.util.location.CoordinatesValidator;
 import com.bayoumi.util.web.IpChecker;
 import com.bayoumi.util.web.LocationService;
 import com.jfoenix.controls.JFXButton;
+import com.jfoenix.controls.JFXCheckBox;
 import com.jfoenix.controls.JFXComboBox;
 import com.jfoenix.controls.JFXTextField;
 import javafx.application.Platform;
@@ -23,13 +25,14 @@ import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.net.URL;
+import java.util.OptionalDouble;
 import java.util.ResourceBundle;
 
 public class SelectLocationController implements Initializable {
     private PrayerTimeSettings prayerTimeSettings;
     private ResourceBundle bundle;
     @FXML
-    private Label enterCountryAndCity, statusLabel;
+    private Label enterCountryAndCity, statusLabel, coordinatesErrorLabel;
     @FXML
     public JFXComboBox<Country> countries;
     @FXML
@@ -37,7 +40,9 @@ public class SelectLocationController implements Initializable {
     @FXML
     public JFXTextField manualLongitude, manualLatitude, autoCountry, autoCity, autoLongitude, autoLatitude;
     @FXML
-    public JFXButton autoLocationButton, autoSelectButton, manualSelectButton;
+    public JFXButton autoLocationButton, autoSelectButton, manualSelectButton, applyCoordinatesButton;
+    @FXML
+    private JFXCheckBox customCoordinatesCheckBox;
     public JFXButton selectedButton;
     private ComboBoxAutoComplete<City> cityComboBoxAutoComplete;
     private ComboBoxAutoComplete<Country> countryComboBoxAutoComplete;
@@ -56,6 +61,13 @@ public class SelectLocationController implements Initializable {
         }
         // init manual location text fields
         initCountriesAndCities();
+        boolean customCoords = prayerTimeSettings.isCustomCoordinates();
+        customCoordinatesCheckBox.setSelected(customCoords);
+        applyCoordinatesMode(customCoords);
+        if (customCoords) {
+            manualLatitude.setText(String.valueOf(prayerTimeSettings.getLatitude()));
+            manualLongitude.setText(String.valueOf(prayerTimeSettings.getLongitude()));
+        }
 
         // init selected button
         if (isManualSelected) {
@@ -79,6 +91,11 @@ public class SelectLocationController implements Initializable {
         enterCountryAndCity.setText(Utility.toUTF(bundle.getString("enterCountryAndCity")));
         autoSelectButton.setText(Utility.toUTF(bundle.getString("autoLocate")));
         manualSelectButton.setText(Utility.toUTF(bundle.getString("manualLocate")));
+        customCoordinatesCheckBox.setText(Utility.toUTF(bundle.getString("location.customCoordinates")));
+        applyCoordinatesButton.setText(Utility.toUTF(bundle.getString("location.applyCoordinates")));
+        if (coordinatesErrorLabel != null && coordinatesErrorLabel.isVisible()) {
+            coordinatesErrorLabel.setText(Utility.toUTF(bundle.getString("location.invalidCoordinates")));
+        }
     }
 
 
@@ -218,11 +235,14 @@ public class SelectLocationController implements Initializable {
                     statusLabel.setStyle("-fx-text-fill: red");
                 });
             }
-            countries.setDisable(false);
-            cities.setDisable(false);
-            manualLatitude.setDisable(false);
-            manualLongitude.setDisable(false);
-            autoLocationButton.setDisable(false);
+            Platform.runLater(() -> {
+                boolean customEnabled = customCoordinatesCheckBox.isSelected();
+                countries.setDisable(customEnabled);
+                cities.setDisable(customEnabled);
+                manualLatitude.setDisable(false);
+                manualLongitude.setDisable(false);
+                autoLocationButton.setDisable(false);
+            });
         }).start();
     }
 
@@ -257,9 +277,60 @@ public class SelectLocationController implements Initializable {
     }
 
     @FXML
-    private void onManualLocationUpdate() {
+    private void onCustomCoordinatesToggle() {
+        boolean customEnabled = customCoordinatesCheckBox.isSelected();
+        applyCoordinatesMode(customEnabled);
+        if (!customEnabled) {
+            prayerTimeSettings.setCustomCoordinates(false);
+            onManualLocationUpdate();
+        }
+    }
+
+    @FXML
+    private void onApplyCustomCoordinates() {
+        OptionalDouble latitude = CoordinatesValidator.parseLatitude(manualLatitude.getText());
+        OptionalDouble longitude = CoordinatesValidator.parseLongitude(manualLongitude.getText());
+        if (!latitude.isPresent() || !longitude.isPresent()) {
+            showCoordinatesError(Utility.toUTF(bundle.getString("location.invalidCoordinates")));
+            return;
+        }
+        clearCoordinatesError();
+        prayerTimeSettings.setCustomCoordinates(true);
         prayerTimeSettings.setManualLocationSelected(true);
-        if (countries.getValue() == null && cities.getValue() == null) {
+        prayerTimeSettings.setLatitude(latitude.getAsDouble());
+        prayerTimeSettings.setLongitude(longitude.getAsDouble());
+        prayerTimeSettings.handleNotifyObservers();
+    }
+
+    private void applyCoordinatesMode(boolean customEnabled) {
+        manualLatitude.setEditable(customEnabled);
+        manualLongitude.setEditable(customEnabled);
+        countries.setDisable(customEnabled);
+        cities.setDisable(customEnabled);
+        applyCoordinatesButton.setVisible(customEnabled);
+        applyCoordinatesButton.setManaged(customEnabled);
+        clearCoordinatesError();
+    }
+
+    private void showCoordinatesError(String message) {
+        coordinatesErrorLabel.setText(message);
+        coordinatesErrorLabel.setVisible(true);
+        coordinatesErrorLabel.setManaged(true);
+    }
+
+    private void clearCoordinatesError() {
+        coordinatesErrorLabel.setText("");
+        coordinatesErrorLabel.setVisible(false);
+        coordinatesErrorLabel.setManaged(false);
+    }
+
+    @FXML
+    private void onManualLocationUpdate() {
+        if (customCoordinatesCheckBox.isSelected()) {
+            return;
+        }
+        prayerTimeSettings.setManualLocationSelected(true);
+        if (countries.getValue() == null || cities.getValue() == null) {
             return;
         }
         manualLatitude.setText(String.valueOf(cities.getValue().getLatitude()));
@@ -273,6 +344,9 @@ public class SelectLocationController implements Initializable {
 
     private void onAutoLocationUpdate() {
         if (!isAutoDetectionValid()) return;
+        prayerTimeSettings.setCustomCoordinates(false);
+        customCoordinatesCheckBox.setSelected(false);
+        applyCoordinatesMode(false);
         prayerTimeSettings.setManualLocationSelected(false);
         prayerTimeSettings.setCountry(autoCountry.getText());
         prayerTimeSettings.setCity(autoCity.getText());

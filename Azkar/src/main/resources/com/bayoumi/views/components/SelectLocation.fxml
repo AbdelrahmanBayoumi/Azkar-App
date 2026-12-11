@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.jfoenix.controls.JFXButton?>
+<?import com.jfoenix.controls.JFXCheckBox?>
 <?import com.jfoenix.controls.JFXComboBox?>
 <?import com.jfoenix.controls.JFXTextField?>
 <?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
@@ -92,6 +93,32 @@
                               <String fx:value="_17" />
                            </styleClass>
                         </JFXTextField>
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="12.0">
+                     <children>
+                        <JFXCheckBox fx:id="customCoordinatesCheckBox" focusTraversable="false" onAction="#onCustomCoordinatesToggle" text="إدخال الإحداثيات يدويًا">
+                           <styleClass>
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_15" />
+                           </styleClass>
+                        </JFXCheckBox>
+                        <Label fx:id="coordinatesErrorLabel" managed="false" style="-fx-text-fill: -fx-red;" visible="false" wrapText="true" HBox.hgrow="ALWAYS">
+                           <styleClass>
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_14" />
+                           </styleClass>
+                        </Label>
+                        <JFXButton fx:id="applyCoordinatesButton" focusTraversable="false" managed="false" onAction="#onApplyCustomCoordinates" text="تطبيق" visible="false">
+                           <styleClass>
+                              <String fx:value="primary-button" />
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_15" />
+                           </styleClass>
+                           <padding>
+                              <Insets bottom="6.0" left="14.0" right="14.0" top="6.0" />
+                           </padding>
+                        </JFXButton>
                      </children>
                   </HBox>
                </children>
