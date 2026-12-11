@@ -99,6 +99,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
         posComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationLocation")));
+        refreshPositionComboBoxLabels(bundle);
         azkarAlarmComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.alarmSound")));
         theSoundAndLocationOfTheAlertForAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.theSoundAndLocationOfTheAlertForAzkar")));
         morningAndNightAzkarTitle.setText(Utility.toUTF(bundle.getString("settings.azkar.morningAndNightAzkar")));
@@ -179,11 +180,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         notificationSettings = Settings.getInstance().getNotificationSettings();
         posComboBox.setItems(FXCollections.observableArrayList(NotificationPosition.values()));
         posComboBox.setValue(notificationSettings.getSelectedPosition());
-        if (Settings.getInstance().getLanguage().equals(Language.Arabic)) {
-            posComboBox.setConverter(NotificationSettings.posArabicConverter());
-        } else {
-            posComboBox.setConverter(NotificationSettings.posEnglishConverter());
-        }
+        refreshPositionComboBoxLabels(bundle);
 
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
@@ -334,6 +331,18 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
             azkarSettings.notifyObservers();
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".saveToDB()");
+        }
+    }
+
+    private void refreshPositionComboBoxLabels(ResourceBundle activeBundle) {
+        boolean isRtl = "RIGHT_TO_LEFT".equals(Utility.toUTF(activeBundle.getString("dir")));
+        NotificationPosition currentSelection = posComboBox.getValue();
+        posComboBox.setConverter(isRtl
+                ? NotificationSettings.posArabicConverter()
+                : NotificationSettings.posEnglishConverter());
+        if (currentSelection != null) {
+            posComboBox.setValue(null);
+            posComboBox.setValue(currentSelection);
         }
     }
 
