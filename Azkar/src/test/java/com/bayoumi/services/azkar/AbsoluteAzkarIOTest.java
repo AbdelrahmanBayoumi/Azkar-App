@@ -1,6 +1,8 @@
 package com.bayoumi.services.azkar;
 
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.DuplicatePolicy;
 import com.bayoumi.services.azkar.AbsoluteAzkarIO.ImportSummary;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.ParseResult;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -29,10 +31,11 @@ public class AbsoluteAzkarIOTest {
         File txtFile = tempFolder.newFile("azkar.txt");
         List<String> azkar = Arrays.asList("سبحان الله", "", "  الحمد لله  ", "سبحان الله");
 
-        AbsoluteAzkarIO.exportAzkar(azkar, txtFile);
+        int exported = AbsoluteAzkarIO.exportAzkar(azkar, txtFile);
         List<String> imported = AbsoluteAzkarIO.parseImportFile(txtFile);
 
-        assertEquals(Arrays.asList("سبحان الله", "الحمد لله"), imported);
+        assertEquals(3, exported);
+        assertEquals(Arrays.asList("سبحان الله", "الحمد لله", "سبحان الله"), imported);
     }
 
     @Test
@@ -40,7 +43,8 @@ public class AbsoluteAzkarIOTest {
         File csvFile = tempFolder.newFile("azkar.csv");
         List<String> azkar = Arrays.asList(
                 "لا إله إلا الله، وحده لا شريك له",
-                "اللهم صل على محمد, \"وعلى آل محمد\""
+                "اللهم صل على محمد, \"وعلى آل محمد\"",
+                "سبحان الله\nالحمد لله"
         );
 
         AbsoluteAzkarIO.exportAzkar(azkar, csvFile);
@@ -76,6 +80,45 @@ public class AbsoluteAzkarIOTest {
             try (ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM absolute_zekr")) {
                 rs.next();
                 assertEquals(3, rs.getInt(1));
+            }
+        }
+    }
+
+    @Test
+    public void handlesMalformedCsvQuotesAndSupportsReplaceAndImportAsNewPolicies() throws Exception {
+        File badCsv = tempFolder.newFile("malformed.csv");
+        String malformedContent = "text\n\"سبحان الله\"\n,missingFirstCol\n\"unclosed quote line";
+        Files.write(badCsv.toPath(), malformedContent.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(badCsv);
+        assertEquals(Collections.singletonList("سبحان الله"), parsed.getEntries());
+        assertEquals(2, parsed.getInvalidRowsCount());
+
+        File dbFile = tempFolder.newFile("policies.db");
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE absolute_zekr (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT);");
+            statement.execute("INSERT INTO absolute_zekr (text) VALUES ('سبحان الله');");
+
+            ImportSummary asNew = AbsoluteAzkarIO.importIntoDatabase(
+                    connection,
+                    Arrays.asList("سبحان الله", "الحمد لله"),
+                    DuplicatePolicy.IMPORT_AS_NEW
+            );
+            assertEquals(2, asNew.getAddedCount());
+            assertEquals(0, asNew.getSkippedDuplicatesCount());
+
+            ImportSummary replaced = AbsoluteAzkarIO.importIntoDatabase(
+                    connection,
+                    Arrays.asList("الله أكبر", "الله أكبر"),
+                    DuplicatePolicy.REPLACE
+            );
+            assertEquals(1, replaced.getAddedCount());
+            assertEquals(1, replaced.getSkippedDuplicatesCount());
+
+            try (ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM absolute_zekr")) {
+                rs.next();
+                assertEquals(1, rs.getInt(1));
             }
         }
     }
