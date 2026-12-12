@@ -140,22 +140,6 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
                 10,
                 1
         ));
-        azkarDuration.valueProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue != null) {
-                updateAzkarDuration(newValue);
-            }
-        });
-        azkarDuration.setOnKeyReleased(event -> {
-            int parsedSeconds = Utility.parseIntOrZero(azkarDuration.getEditor().getText());
-            if (parsedSeconds >= AzkarSettings.MIN_AZKAR_DURATION_SECONDS) {
-                updateAzkarDuration(AzkarSettings.clampAzkarDuration(parsedSeconds));
-            }
-        });
-        azkarDuration.focusedProperty().addListener((obs, wasFocused, isNowFocused) -> {
-            if (!isNowFocused) {
-                commitTypedDuration();
-            }
-        });
         azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
         azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
         azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
@@ -214,6 +198,22 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         azkarDuration.getValueFactory().setValue(azkarSettings.getAzkarDuration());
         int currentDuration = azkarSettings != null ? azkarSettings.getAzkarDuration() : 10;
         secondPlurality.setText(ArabicNumeralDiscrimination.secondsArabicPlurality(bundle, currentDuration));
+        azkarDuration.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null) {
+                updateAzkarDuration(newValue);
+            }
+        });
+        azkarDuration.setOnKeyReleased(event -> {
+            int parsedSeconds = Utility.parseIntOrZero(azkarDuration.getEditor().getText());
+            if (parsedSeconds >= AzkarSettings.MIN_AZKAR_DURATION_SECONDS) {
+                updateAzkarDuration(AzkarSettings.clampAzkarDuration(parsedSeconds));
+            }
+        });
+        azkarDuration.focusedProperty().addListener((obs, wasFocused, isNowFocused) -> {
+            if (!isNowFocused) {
+                commitTypedDuration();
+            }
+        });
 
         morningAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getMorningAzkarReminder());
         nightAzkarTimeSpinner.getValueFactory().setValue(Settings.getInstance().getAzkarSettings().getNightAzkarReminder());
@@ -356,6 +356,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @Override
     public void saveToDB() {
         try {
+            commitTypedDuration();
             highFrequency.fire();
             azkarSettings.notifyObservers();
         } catch (Exception ex) {
@@ -383,8 +384,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         if (AbsoluteZekr.absoluteZekrObservableList.isEmpty()) {
             return;
         }
-        Platform.runLater(()
-                -> {
+        commitTypedDuration();
+        Platform.runLater(() -> {
             Image image = null;
             if (new Random().nextInt(999) % 2 == 0) {
                 image = new Image("/com/bayoumi/images/Kaaba.png");
@@ -474,22 +475,23 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         }
     }
 
-    @FXML
-    private void onAzkarDurationChange() {
-        Integer currentSeconds = azkarDuration.getValueFactory().getValue();
-        if (currentSeconds != null) {
-            updateAzkarDuration(currentSeconds);
-        }
-    }
-
     private void commitTypedDuration() {
-        int parsedSeconds = Utility.parseIntOrZero(azkarDuration.getEditor().getText());
+        String raw = azkarDuration.getEditor().getText() == null
+                ? ""
+                : azkarDuration.getEditor().getText().trim();
         int fallbackSeconds = azkarDuration.getValue() != null
                 ? azkarDuration.getValue()
                 : AzkarSettings.MIN_AZKAR_DURATION_SECONDS;
-        int resolvedSeconds = parsedSeconds > 0
-                ? AzkarSettings.clampAzkarDuration(parsedSeconds)
-                : fallbackSeconds;
+        int resolvedSeconds;
+        if (raw.isEmpty()) {
+            resolvedSeconds = fallbackSeconds;
+        } else {
+            try {
+                resolvedSeconds = AzkarSettings.clampAzkarDuration(Integer.parseInt(raw));
+            } catch (NumberFormatException ex) {
+                resolvedSeconds = fallbackSeconds;
+            }
+        }
         azkarDuration.getValueFactory().setValue(resolvedSeconds);
         updateAzkarDuration(resolvedSeconds);
     }

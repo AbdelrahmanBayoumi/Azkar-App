@@ -188,6 +188,9 @@ public class AzkarSettings extends Observable {
 
     public void setAzkarDuration(int azkarDuration) {
         int clampedDuration = clampAzkarDuration(azkarDuration);
+        if (this.azkarDuration == clampedDuration) {
+            return;
+        }
         setChanged();
         // 1. set value to local variable
         this.azkarDuration = clampedDuration;
