@@ -5,6 +5,7 @@ import com.batoulapps.adhan.CalculationParameters;
 import com.bayoumi.models.settings.PrayerTimeSettings;
 import com.bayoumi.util.Utility;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.ResourceBundle;
 
@@ -30,6 +31,7 @@ public class CalculationMethodInfoUtil {
 
             if (params.ishaInterval > 0) {
                 return String.format(
+                        Locale.ROOT,
                         Utility.toUTF(bundle.getString("prayerMethodInfo.intervalTemplate")),
                         methodName,
                         fajrAngle,
@@ -37,6 +39,7 @@ public class CalculationMethodInfoUtil {
                 );
             }
             return String.format(
+                    Locale.ROOT,
                     Utility.toUTF(bundle.getString("prayerMethodInfo.angleTemplate")),
                     methodName,
                     fajrAngle,
