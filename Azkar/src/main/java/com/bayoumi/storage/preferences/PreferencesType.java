@@ -48,6 +48,7 @@ public enum PreferencesType implements KeyValueDefault {
     // ======= Other Settings =======
     LANGUAGE("language", "ar"),
     HIJRI_OFFSET("hijri_offset", "5"),
+    TIME_OFFSET_MINUTES("time_offset_minutes", "0"),
     ENABLE_DARK_MODE("enable_dark_mode", "false"),
     ENABLE_24_FORMAT("enable_24_format", "false"),
     MINIMIZED("minimized", "false"),
