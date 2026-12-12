@@ -5,6 +5,7 @@ import javafx.geometry.Pos;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 public enum NotificationPosition {
     TOP_RIGHT(Pos.TOP_RIGHT, "أعلى اليمين", "Top Right"),
@@ -32,7 +33,8 @@ public enum NotificationPosition {
         if (fixedPos != null) {
             return fixedPos;
         }
-        return FIXED_POSITIONS.get(random.nextInt(FIXED_POSITIONS.size()));
+        Random effectiveRandom = random != null ? random : ThreadLocalRandom.current();
+        return FIXED_POSITIONS.get(effectiveRandom.nextInt(FIXED_POSITIONS.size()));
     }
 
     public String getArabicLabel() {

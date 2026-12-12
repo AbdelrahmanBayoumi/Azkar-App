@@ -52,6 +52,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     private AudioPlayer audioPlayer;
     private double previousValue = 50;
     private boolean isMuted = false;
+    private boolean refreshingPositionCombo = false;
     @FXML
     private ScrollPane scrollPane;
     @FXML
@@ -341,13 +342,21 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
                 ? NotificationSettings.posArabicConverter()
                 : NotificationSettings.posEnglishConverter());
         if (currentSelection != null) {
-            posComboBox.setValue(null);
-            posComboBox.setValue(currentSelection);
+            refreshingPositionCombo = true;
+            try {
+                posComboBox.setValue(null);
+                posComboBox.setValue(currentSelection);
+            } finally {
+                refreshingPositionCombo = false;
+            }
         }
     }
 
     @FXML
     private void selectPosition() {
+        if (refreshingPositionCombo) {
+            return;
+        }
         notificationSettings.setSelectedPosition(posComboBox.getValue());
     }
 

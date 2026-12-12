@@ -52,5 +52,14 @@ public class NotificationPositionTest {
             observed.add(resolved);
         }
         assertEquals(allowed.size(), observed.size());
+        assertNotNull(NotificationPosition.RANDOM.resolvePosition(null));
+    }
+
+    @Test
+    public void convertsAllPositionsToLocalizedArabicAndEnglishLabels() {
+        assertEquals("عشوائي", NotificationSettings.posArabicConverter().toString(NotificationPosition.RANDOM));
+        assertEquals("Random", NotificationSettings.posEnglishConverter().toString(NotificationPosition.RANDOM));
+        assertEquals("", NotificationSettings.posArabicConverter().toString(null));
+        assertEquals("", NotificationSettings.posEnglishConverter().toString(null));
     }
 }
