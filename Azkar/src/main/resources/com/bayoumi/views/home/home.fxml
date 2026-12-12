@@ -5,6 +5,7 @@
 <?import de.jensd.fx.glyphs.materialdesignicons.MaterialDesignIconView?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.Cursor?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
@@ -25,7 +26,10 @@
          </padding>
          <HBox alignment="CENTER" nodeOrientation="RIGHT_TO_LEFT">
             <children>
-               <Label fx:id="hijriDate" style="-fx-text-fill: -fx-light-text;" text="DD MMMM YYYY">
+               <Label fx:id="hijriDate" onMouseClicked="#openHijriCalendar" style="-fx-text-fill: -fx-light-text;" text="DD MMMM YYYY">
+                  <cursor>
+                     <Cursor fx:constant="HAND" />
+                  </cursor>
                   <styleClass>
                      <String fx:value="font-text-medium" />
                      <String fx:value="_20" />

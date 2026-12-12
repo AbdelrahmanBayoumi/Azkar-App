@@ -41,6 +41,7 @@ import javafx.geometry.NodeOrientation;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -161,6 +162,7 @@ public class HomeController implements Initializable {
         morningAzkarButton.setText(Utility.toUTF(bundle.getString("morningAzkar")));
         nightAzkarButton.setText(Utility.toUTF(bundle.getString("nightAzkar")));
         settingsButton.setText(Utility.toUTF(bundle.getString("settings")));
+        hijriDate.setTooltip(new Tooltip(Utility.toUTF(bundle.getString("hijriCalendar.openTooltip"))));
     }
 
 
@@ -241,6 +243,20 @@ public class HomeController implements Initializable {
             stage.showAndWait();
         } catch (Exception e) {
             Logger.error(null, e, getClass().getName() + ".showTimedAzkar()");
+        }
+    }
+
+    @FXML
+    private void openHijriCalendar() {
+        try {
+            final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.HijriCalendar.toString()));
+            final Scene scene = new Scene(fxmlLoader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            final Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("hijriCalendar.title")));
+            HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
+            stage.showAndWait();
+        } catch (Exception e) {
+            Logger.error(null, e, getClass().getName() + ".openHijriCalendar()");
         }
     }
 

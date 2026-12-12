@@ -709,3 +709,31 @@ ProgressIndicator .spinner {
 ._25 {
     -fx-font-size: 25;
 }
+
+/* ============ Hijri Calendar ============ */
+.hijri-weekday-header {
+    -fx-padding: 6 0 6 0;
+    -fx-text-fill: -fx-primary-text;
+}
+
+.hijri-day-cell {
+    -fx-background-color: -fx-secondary-text;
+    -fx-background-radius: 10;
+    -fx-padding: 4;
+}
+
+.hijri-day-friday {
+    -fx-background-color: -fx-third-light;
+}
+
+.hijri-day-friday .label {
+    -fx-text-fill: -fx-dark-text;
+}
+
+.hijri-day-today {
+    -fx-background-color: -fx-secondary-bg;
+}
+
+.hijri-day-today .label {
+    -fx-text-fill: -fx-light-text;
+}
