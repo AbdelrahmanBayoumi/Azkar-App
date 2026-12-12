@@ -62,4 +62,13 @@ public class HijriCalendarServiceTest {
         Assert.assertEquals(7, HijriCalendarService.weekdayShortNames("ar").length);
         Assert.assertEquals(7, HijriCalendarService.weekdayShortNames("en").length);
     }
+
+    @Test
+    public void weekdayIndex_alignsFirstDayOfMonthWithLeadingEmptyCells() {
+        HijriMonth month = HijriCalendarService.buildMonth(1447, 8, 1447, 8, 1);
+        int firstDow = month.getDays().get(0).getDayOfWeek();
+        Assert.assertEquals(HijriCalendarService.weekdayIndex(firstDow), month.getLeadingEmptyCells());
+        Assert.assertEquals(0, HijriCalendarService.weekdayIndex(Calendar.SATURDAY));
+        Assert.assertEquals(6, HijriCalendarService.weekdayIndex(Calendar.FRIDAY));
+    }
 }

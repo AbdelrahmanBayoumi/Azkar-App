@@ -7,6 +7,7 @@ import com.bayoumi.services.calendar.HijriCalendarService.HijriDayCell;
 import com.bayoumi.services.calendar.HijriCalendarService.HijriMonth;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.time.Utilities;
+import com.github.msarhan.ummalqura.calendar.DateTimeException;
 import com.jfoenix.controls.JFXButton;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -27,7 +28,7 @@ public class HijriCalendarController implements Initializable {
     @FXML
     private Label hijriMonthYearLabel, gregorianSpanLabel;
     @FXML
-    private JFXButton todayButton;
+    private JFXButton prevMonthButton, nextMonthButton, todayButton;
     @FXML
     private GridPane weekdayHeaderGrid, calendarGrid;
 
@@ -57,7 +58,10 @@ public class HijriCalendarController implements Initializable {
 
     private void updateBundle(ResourceBundle bundle) {
         final String dir = Utility.toUTF(bundle.getString("dir"));
+        final boolean rtl = NodeOrientation.RIGHT_TO_LEFT.name().equals(dir);
         root.setNodeOrientation(NodeOrientation.valueOf(dir));
+        prevMonthButton.setText(rtl ? "\u276F" : "\u276E");
+        nextMonthButton.setText(rtl ? "\u276E" : "\u276F");
         todayButton.setText(Utility.toUTF(bundle.getString("hijriCalendar.today")));
         renderWeekdayHeaders();
         renderMonth();
@@ -146,8 +150,8 @@ public class HijriCalendarController implements Initializable {
             displayedYear = next[0];
             displayedMonth = next[1];
             renderMonth(month);
-        } catch (IllegalArgumentException | IndexOutOfBoundsException ignored) {
-            // Out of UmmalquraCalendar supported year range (1318–1500 AH)
+        } catch (DateTimeException | IllegalArgumentException | IndexOutOfBoundsException ignored) {
+            // Out of UmmalquraCalendar supported year range (1300–1600 AH)
         }
     }
 }

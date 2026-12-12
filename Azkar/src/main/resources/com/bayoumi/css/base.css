@@ -731,9 +731,17 @@ ProgressIndicator .spinner {
 }
 
 .hijri-day-today {
-    -fx-background-color: -fx-secondary-bg;
+    -fx-background-color: -fx-primary;
 }
 
 .hijri-day-today .label {
     -fx-text-fill: -fx-light-text;
+}
+
+._11 {
+    -fx-font-size: 11;
+}
+
+._14 {
+    -fx-font-size: 14;
 }
