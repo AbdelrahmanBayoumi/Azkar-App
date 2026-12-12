@@ -62,7 +62,8 @@ public class NotificationsControlsFXController implements Initializable {
         this.text.setMaxWidth(size.getTextMaxWidth());
         this.text.setText(msg);
         this.text.setStyle("-fx-text-fill: " + Settings.getInstance().getNotificationSettings().getTextColor()
-                + "; -fx-font-size: " + size.getFontSize() + ";");
+                + "; -fx-font-size: " + size.getFontSize()
+                + "; -fx-max-width: " + size.getTextMaxWidth() + ";");
         if (image != null) {
             ImageView imageView = new ImageView(image);
             imageView.setFitHeight(50);
