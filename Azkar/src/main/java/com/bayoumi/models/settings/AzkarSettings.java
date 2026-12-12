@@ -19,7 +19,7 @@ public class AzkarSettings extends Observable {
     private boolean isStopped;
     private int volume;
     private int timedAzkarFontSize;
-    private boolean closeTimedAzkarOnCompletion;
+    private volatile boolean closeTimedAzkarOnCompletion;
     private int prayerVolume;
     private int azkarDuration;
 
@@ -63,7 +63,6 @@ public class AzkarSettings extends Observable {
     }
 
     public void setCloseTimedAzkarOnCompletion(boolean closeTimedAzkarOnCompletion) {
-        setChanged();
         this.closeTimedAzkarOnCompletion = closeTimedAzkarOnCompletion;
         Preferences.getInstance().set(PreferencesType.CLOSE_TIMED_AZKAR_ON_COMPLETION, String.valueOf(closeTimedAzkarOnCompletion));
     }

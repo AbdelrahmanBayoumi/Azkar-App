@@ -17,9 +17,17 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 
 import java.util.ResourceBundle;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 
 public class SettingsController {
+
+    private static final ExecutorService PREFERENCE_WRITER = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "timed-azkar-settings-writer");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @FXML
     private Label fontSizeLabel, changeFontSizeLabel;
@@ -77,7 +85,7 @@ public class SettingsController {
     @FXML
     private void onCloseOnCompletionChange() {
         boolean selected = closeOnCompletionCheckBox.isSelected();
-        new Thread(() -> Settings.getInstance().getAzkarSettings().setCloseTimedAzkarOnCompletion(selected)).start();
+        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setCloseTimedAzkarOnCompletion(selected));
     }
 
     @FXML

@@ -48,6 +48,7 @@ public class TimedAzkarController implements Initializable {
     private AudioPlayer audioPlayer;
     private boolean closed;
     private boolean closingOnCompletion;
+    private PauseTransition autoCloseTransition;
     private Stage stage;
     private ResourceBundle bundle;
     private List<TimedZekrDTO> timedAzkarList;
@@ -111,6 +112,7 @@ public class TimedAzkarController implements Initializable {
         currentIndex = 0;
         closed = false;
         closingOnCompletion = false;
+        stopAutoCloseTransition();
         if (type.toLowerCase().contains("morning")) {
             title.setText(Utility.toUTF(bundle.getString("morningAzkar")));
             image.setImage(morningImage);
@@ -124,6 +126,7 @@ public class TimedAzkarController implements Initializable {
         count.requestFocus();
         stage.setOnCloseRequest(event -> {
             closed = true;
+            stopAutoCloseTransition();
             stopIfPlaying();
         });
     }
@@ -178,6 +181,9 @@ public class TimedAzkarController implements Initializable {
                     && Settings.getInstance().getAzkarSettings().isCloseTimedAzkarOnCompletion()) {
                 triggerAutoClose();
             }
+        } else if (isFinalZekrCompleted(currentIndex, timedAzkarList.size(), currentCount, zekrCount)
+                && Settings.getInstance().getAzkarSettings().isCloseTimedAzkarOnCompletion()) {
+            triggerAutoClose();
         } else {
             goToNext();
         }
@@ -189,15 +195,23 @@ public class TimedAzkarController implements Initializable {
 
     private void triggerAutoClose() {
         closingOnCompletion = true;
-        PauseTransition delay = new PauseTransition(Duration.millis(250));
-        delay.setOnFinished(event -> {
+        stopAutoCloseTransition();
+        autoCloseTransition = new PauseTransition(Duration.millis(250));
+        autoCloseTransition.setOnFinished(event -> {
             closed = true;
             stopIfPlaying();
             if (stage != null) {
                 stage.close();
             }
         });
-        delay.play();
+        autoCloseTransition.play();
+    }
+
+    private void stopAutoCloseTransition() {
+        if (autoCloseTransition != null) {
+            autoCloseTransition.stop();
+            autoCloseTransition = null;
+        }
     }
 
 
