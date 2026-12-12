@@ -14,15 +14,25 @@ public class Utilities {
     public static Date getCurrentDate() {
         Date date = new Date();
         if (Settings.getInstance().getPrayerTimeSettings().isSummerTiming()) {
-            return addHoursToJavaUtilDate(date, 1);
+            date = addHoursToJavaUtilDate(date, 1);
         }
-        return date;
+        return addMinutesToJavaUtilDate(date, Settings.getInstance().getTimeOffsetMinutes());
     }
 
     public static Date addHoursToJavaUtilDate(Date date, int hours) {
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(date);
         calendar.add(Calendar.HOUR_OF_DAY, hours);
+        return calendar.getTime();
+    }
+
+    public static Date addMinutesToJavaUtilDate(Date date, int minutes) {
+        if (minutes == 0) {
+            return date;
+        }
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTime(date);
+        calendar.add(Calendar.MINUTE, minutes);
         return calendar.getTime();
     }
 
@@ -43,11 +53,7 @@ public class Utilities {
     }
 
     public static boolean isFriday() {
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(
-                new Date()
-        );
-        return cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+        return isFriday(getCurrentDate());
     }
 
     public static String findDifference(Date d1, Date d2) {

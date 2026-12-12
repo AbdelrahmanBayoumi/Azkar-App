@@ -15,8 +15,12 @@ import com.bayoumi.util.gui.HelperMethods;
 import com.bayoumi.util.gui.ScrollHandler;
 import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.time.HijriDate;
+import com.bayoumi.util.time.Utilities;
 import com.jfoenix.controls.JFXCheckBox;
 import com.jfoenix.controls.JFXToggleButton;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -29,6 +33,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.awt.*;
 import java.net.URI;
@@ -44,10 +49,10 @@ public class OtherSettingsController implements Initializable, SettingsInterface
     @FXML
     private JFXCheckBox autoUpdateCheckBox, usageDataCheckBox;
     @FXML
-    private Spinner<Integer> hijriDateOffset;
+    private Spinner<Integer> hijriDateOffset, timeOffsetSpinner;
     @FXML
     private Label minimizeAtStart, format24, darkTheme, hijriDateLabel, version, adjustingTheHijriDateText, languageText, adjustingTheHijriDateNote, usageStatsLabel,
-            versionNumberLabel, website, termsOfUse, privacyPolicy, shareLabel;
+            versionNumberLabel, website, termsOfUse, privacyPolicy, shareLabel, timeOffsetPreviewLabel, adjustingTimeText, adjustingTimeNote;
     @FXML
     private VBox scrollChild, loadingBox;
     @FXML
@@ -66,6 +71,8 @@ public class OtherSettingsController implements Initializable, SettingsInterface
         minimizeAtStart.setText(Utility.toUTF(bundle.getString("minimizeAtStart")));
         adjustingTheHijriDateText.setText(Utility.toUTF(bundle.getString("adjustingTheHijriDateText")));
         adjustingTheHijriDateNote.setText(Utility.toUTF(bundle.getString("adjustingTheHijriDateNote")));
+        adjustingTimeText.setText(Utility.toUTF(bundle.getString("adjustingTimeText")));
+        adjustingTimeNote.setText(Utility.toUTF(bundle.getString("adjustingTimeNote")));
         checkForUpdateButton.setText(Utility.toUTF(bundle.getString("checkForUpdate")));
         forProblemsAndSuggestionsButton.setText(Utility.toUTF(bundle.getString("forProblemsAndSuggestions")));
         autoUpdateCheckBox.setText(Utility.toUTF(bundle.getString("checkForUpdatesAutomatically")));
@@ -80,6 +87,7 @@ public class OtherSettingsController implements Initializable, SettingsInterface
         if (hijriDateOffset.getValue() != null) {
             hijriDateLabel.setText(new HijriDate(hijriDateOffset.getValue()).getString(this.bundle.getLocale().toString()));
         }
+        updateTimeOffsetPreview();
 
         toggleAction(format24Toggle);
         toggleAction(minimizeAtStartToggle);
@@ -98,6 +106,16 @@ public class OtherSettingsController implements Initializable, SettingsInterface
             hijriDateOffset.getValueFactory().setValue(settings.getHijriOffset());
             hijriDateOffset.valueProperty().addListener((observable, oldValue, newValue) ->
                     hijriDateLabel.setText(new HijriDate(hijriDateOffset.getValue()).getString(settings.getLanguage().getLocale())));
+
+            timeOffsetSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(
+                    Settings.MIN_TIME_OFFSET_MINUTES, Settings.MAX_TIME_OFFSET_MINUTES, settings.getTimeOffsetMinutes()));
+            timeOffsetSpinner.valueProperty().addListener((observable, oldValue, newValue) -> {
+                if (newValue != null) {
+                    settings.setTimeOffsetMinutes(newValue);
+                    updateTimeOffsetPreview();
+                }
+            });
+            initTimePreviewClock();
 
 
             languageComboBox.setConverter(Language.stringConvertor(languageComboBox));
@@ -249,6 +267,49 @@ public class OtherSettingsController implements Initializable, SettingsInterface
     private void format24Select() {
         toggleAction(format24Toggle);
         Settings.getInstance().setEnable24Format(format24Toggle.isSelected());
+        updateTimeOffsetPreview();
+    }
+
+    private void initTimePreviewClock() {
+        final Timeline previewClock = new Timeline(new KeyFrame(Duration.seconds(1), e -> updateTimeOffsetPreview()));
+        previewClock.setCycleCount(Animation.INDEFINITE);
+        timeOffsetPreviewLabel.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                previewClock.stop();
+                return;
+            }
+            newScene.windowProperty().addListener((wObs, oldWin, newWin) -> {
+                if (newWin == null) {
+                    previewClock.stop();
+                    return;
+                }
+                newWin.showingProperty().addListener((sObs, wasShowing, isShowing) -> {
+                    if (isShowing) {
+                        updateTimeOffsetPreview();
+                        previewClock.play();
+                    } else {
+                        previewClock.stop();
+                    }
+                });
+                if (newWin.isShowing()) {
+                    updateTimeOffsetPreview();
+                    previewClock.play();
+                }
+            });
+        });
+    }
+
+    private void updateTimeOffsetPreview() {
+        if (timeOffsetPreviewLabel == null) {
+            return;
+        }
+        final Settings settings = Settings.getInstance();
+        final String locale = this.bundle != null ? this.bundle.getLocale().toString() : settings.getLanguage().getLocale();
+        final java.util.Date adjustedNow = Utilities.getCurrentDate();
+        final String formatted = settings.getEnable24Format()
+                ? Utilities.getTime24(locale, adjustedNow)
+                : Utilities.getTime(locale, adjustedNow);
+        timeOffsetPreviewLabel.setText(formatted);
     }
 
     @FXML

@@ -9,6 +9,9 @@ import java.util.AbstractMap.SimpleEntry;
 // TODO: remove notifyObservers() values that doesn't need observers
 public class Settings extends PreferencesObservable {
 
+    public static final int MIN_TIME_OFFSET_MINUTES = -120;
+    public static final int MAX_TIME_OFFSET_MINUTES = 120;
+
     // ==== Singleton Pattern ====
     private static Settings instance = null;
 
@@ -29,6 +32,7 @@ public class Settings extends PreferencesObservable {
     private final SimpleEntry<PreferencesType, Boolean> minimized;
     private final SimpleEntry<PreferencesType, Language> language;
     private final SimpleEntry<PreferencesType, Integer> hijriOffset;
+    private final SimpleEntry<PreferencesType, Integer> timeOffsetMinutes;
     private final SimpleEntry<PreferencesType, Boolean> sendUsageData;
 
 
@@ -42,6 +46,7 @@ public class Settings extends PreferencesObservable {
         minimized = new SimpleEntry<>(PreferencesType.MINIMIZED, Boolean.valueOf(PreferencesType.MINIMIZED.getDefaultValue()));
         language = new SimpleEntry<>(PreferencesType.LANGUAGE, Language.get(PreferencesType.LANGUAGE.getDefaultValue()));
         hijriOffset = new SimpleEntry<>(PreferencesType.HIJRI_OFFSET, Integer.valueOf(PreferencesType.HIJRI_OFFSET.getDefaultValue()));
+        timeOffsetMinutes = new SimpleEntry<>(PreferencesType.TIME_OFFSET_MINUTES, Integer.valueOf(PreferencesType.TIME_OFFSET_MINUTES.getDefaultValue()));
         sendUsageData = new SimpleEntry<>(PreferencesType.SEND_USAGE_DATA, Boolean.valueOf(PreferencesType.SEND_USAGE_DATA.getDefaultValue()));
 
         loadSettings();
@@ -54,6 +59,7 @@ public class Settings extends PreferencesObservable {
         minimized.setValue(Preferences.getInstance().getBoolean(minimized.getKey()));
         language.setValue(Language.get(Preferences.getInstance().get(language.getKey())));
         hijriOffset.setValue(Preferences.getInstance().getInt(hijriOffset.getKey()));
+        timeOffsetMinutes.setValue(clampTimeOffsetMinutes(Preferences.getInstance().getInt(timeOffsetMinutes.getKey())));
         sendUsageData.setValue(Preferences.getInstance().getBoolean(sendUsageData.getKey()));
     }
 
@@ -81,6 +87,21 @@ public class Settings extends PreferencesObservable {
         Preferences.getInstance().set(hijriOffset.getKey(), value + "");
         // 3. notify observers
         notifyObservers(hijriOffset.getKey(), value);
+    }
+
+    public static int clampTimeOffsetMinutes(int minutes) {
+        return Math.max(MIN_TIME_OFFSET_MINUTES, Math.min(MAX_TIME_OFFSET_MINUTES, minutes));
+    }
+
+    public int getTimeOffsetMinutes() {
+        return timeOffsetMinutes.getValue();
+    }
+
+    public void setTimeOffsetMinutes(int value) {
+        final int clamped = clampTimeOffsetMinutes(value);
+        timeOffsetMinutes.setValue(clamped);
+        Preferences.getInstance().set(timeOffsetMinutes.getKey(), String.valueOf(clamped));
+        notifyObservers(timeOffsetMinutes.getKey(), clamped);
     }
 
     public Language getLanguage() {
