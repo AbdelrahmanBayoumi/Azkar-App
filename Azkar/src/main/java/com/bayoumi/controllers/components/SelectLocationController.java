@@ -288,18 +288,28 @@ public class SelectLocationController implements Initializable {
 
     @FXML
     private void onApplyCustomCoordinates() {
+        if (applyCustomCoordinates()) {
+            prayerTimeSettings.handleNotifyObservers();
+        }
+    }
+
+    public boolean isCustomCoordinatesSelected() {
+        return customCoordinatesCheckBox != null && customCoordinatesCheckBox.isSelected();
+    }
+
+    public boolean applyCustomCoordinates() {
         OptionalDouble latitude = CoordinatesValidator.parseLatitude(manualLatitude.getText());
         OptionalDouble longitude = CoordinatesValidator.parseLongitude(manualLongitude.getText());
         if (!latitude.isPresent() || !longitude.isPresent()) {
             showCoordinatesError(Utility.toUTF(bundle.getString("location.invalidCoordinates")));
-            return;
+            return false;
         }
         clearCoordinatesError();
         prayerTimeSettings.setCustomCoordinates(true);
         prayerTimeSettings.setManualLocationSelected(true);
         prayerTimeSettings.setLatitude(latitude.getAsDouble());
         prayerTimeSettings.setLongitude(longitude.getAsDouble());
-        prayerTimeSettings.handleNotifyObservers();
+        return true;
     }
 
     private void applyCoordinatesMode(boolean customEnabled) {

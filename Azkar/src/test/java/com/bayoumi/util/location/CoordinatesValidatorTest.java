@@ -39,5 +39,9 @@ public class CoordinatesValidatorTest {
         assertFalse(CoordinatesValidator.parseLongitude("Infinity").isPresent());
         assertFalse(CoordinatesValidator.parseLongitude("-180.01").isPresent());
         assertFalse(CoordinatesValidator.parseLongitude("180.01").isPresent());
+        assertFalse(CoordinatesValidator.parseLatitude("30.0d").isPresent());
+        assertFalse(CoordinatesValidator.parseLongitude("31.0f").isPresent());
+        assertFalse(CoordinatesValidator.parseLatitude("0x1p4").isPresent());
+        assertEquals(0, Double.compare(0.0, CoordinatesValidator.parseLatitude("-0.0").getAsDouble()));
     }
 }
