@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.jfoenix.controls.JFXButton?>
+<?import java.lang.String?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="root" alignment="TOP_CENTER" prefHeight="520.0" prefWidth="580.0" spacing="14.0" styleClass="root" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.calendar.HijriCalendarController">
+   <padding>
+      <Insets bottom="18.0" left="20.0" right="20.0" top="18.0" />
+   </padding>
+   <children>
+      <HBox alignment="CENTER" spacing="12.0">
+         <children>
+            <JFXButton fx:id="prevMonthButton" minWidth="42.0" onAction="#previousMonth" text="&#x276E;">
+               <styleClass>
+                  <String fx:value="secondary-button" />
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_16" />
+               </styleClass>
+            </JFXButton>
+            <VBox alignment="CENTER" spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label fx:id="hijriMonthYearLabel" text="رمضان 1447">
+                     <styleClass>
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_20" />
+                     </styleClass>
+                  </Label>
+                  <Label fx:id="gregorianSpanLabel" opacity="0.75" text="February - March 2026">
+                     <styleClass>
+                        <String fx:value="font-text-medium" />
+                        <String fx:value="_13" />
+                     </styleClass>
+                  </Label>
+               </children>
+            </VBox>
+            <JFXButton fx:id="nextMonthButton" minWidth="42.0" onAction="#nextMonth" text="&#x276F;">
+               <styleClass>
+                  <String fx:value="secondary-button" />
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_16" />
+               </styleClass>
+            </JFXButton>
+            <JFXButton fx:id="todayButton" minWidth="75.0" onAction="#goToToday" text="اليوم">
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_14" />
+               </styleClass>
+            </JFXButton>
+         </children>
+      </HBox>
+      <GridPane fx:id="weekdayHeaderGrid" alignment="CENTER" hgap="6.0">
+         <columnConstraints>
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+         </columnConstraints>
+      </GridPane>
+      <GridPane fx:id="calendarGrid" alignment="CENTER" hgap="6.0" vgap="6.0" VBox.vgrow="ALWAYS">
+         <columnConstraints>
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+            <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
+         </columnConstraints>
+      </GridPane>
+   </children>
+</VBox>
