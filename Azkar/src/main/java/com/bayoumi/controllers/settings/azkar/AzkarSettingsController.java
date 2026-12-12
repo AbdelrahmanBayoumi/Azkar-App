@@ -27,7 +27,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
@@ -53,12 +52,13 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     private AudioPlayer audioPlayer;
     private double previousValue = 50;
     private boolean isMuted = false;
+    private boolean refreshingPositionCombo = false;
     @FXML
     private ScrollPane scrollPane;
     @FXML
     private VBox root, periodBox;
     @FXML
-    private JFXComboBox<Pos> posComboBox;
+    private JFXComboBox<NotificationPosition> posComboBox;
     @FXML
     private JFXButton highFrequency, midFrequency, lowFrequency, rearFrequency;
     @FXML
@@ -100,6 +100,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
         posComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationLocation")));
+        refreshPositionComboBoxLabels(bundle);
         azkarAlarmComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.alarmSound")));
         theSoundAndLocationOfTheAlertForAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.theSoundAndLocationOfTheAlertForAzkar")));
         morningAndNightAzkarTitle.setText(Utility.toUTF(bundle.getString("settings.azkar.morningAndNightAzkar")));
@@ -178,13 +179,9 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         });
 
         notificationSettings = Settings.getInstance().getNotificationSettings();
-        posComboBox.setItems(FXCollections.observableArrayList(Pos.TOP_RIGHT, Pos.BOTTOM_RIGHT, Pos.TOP_LEFT, Pos.BOTTOM_LEFT, Pos.CENTER));
-        posComboBox.setValue(notificationSettings.getPosition());
-        if (Settings.getInstance().getLanguage().equals(Language.Arabic)) {
-            posComboBox.setConverter(NotificationSettings.posArabicConverter());
-        } else {
-            posComboBox.setConverter(NotificationSettings.posEnglishConverter());
-        }
+        posComboBox.setItems(FXCollections.observableArrayList(NotificationPosition.values()));
+        posComboBox.setValue(notificationSettings.getSelectedPosition());
+        refreshPositionComboBoxLabels(bundle);
 
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
@@ -338,9 +335,29 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         }
     }
 
+    private void refreshPositionComboBoxLabels(ResourceBundle activeBundle) {
+        boolean isRtl = "RIGHT_TO_LEFT".equals(Utility.toUTF(activeBundle.getString("dir")));
+        NotificationPosition currentSelection = posComboBox.getValue();
+        posComboBox.setConverter(isRtl
+                ? NotificationSettings.posArabicConverter()
+                : NotificationSettings.posEnglishConverter());
+        if (currentSelection != null) {
+            refreshingPositionCombo = true;
+            try {
+                posComboBox.setValue(null);
+                posComboBox.setValue(currentSelection);
+            } finally {
+                refreshingPositionCombo = false;
+            }
+        }
+    }
+
     @FXML
     private void selectPosition() {
-        notificationSettings.setPosition(posComboBox.getValue());
+        if (refreshingPositionCombo) {
+            return;
+        }
+        notificationSettings.setSelectedPosition(posComboBox.getValue());
     }
 
     @FXML
