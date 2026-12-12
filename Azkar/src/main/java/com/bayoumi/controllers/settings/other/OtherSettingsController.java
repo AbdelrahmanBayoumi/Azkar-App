@@ -18,6 +18,9 @@ import com.bayoumi.util.time.HijriDate;
 import com.bayoumi.util.time.Utilities;
 import com.jfoenix.controls.JFXCheckBox;
 import com.jfoenix.controls.JFXToggleButton;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -30,6 +33,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.awt.*;
 import java.net.URI;
@@ -111,6 +115,7 @@ public class OtherSettingsController implements Initializable, SettingsInterface
                     updateTimeOffsetPreview();
                 }
             });
+            initTimePreviewClock();
 
 
             languageComboBox.setConverter(Language.stringConvertor(languageComboBox));
@@ -263,6 +268,35 @@ public class OtherSettingsController implements Initializable, SettingsInterface
         toggleAction(format24Toggle);
         Settings.getInstance().setEnable24Format(format24Toggle.isSelected());
         updateTimeOffsetPreview();
+    }
+
+    private void initTimePreviewClock() {
+        final Timeline previewClock = new Timeline(new KeyFrame(Duration.seconds(1), e -> updateTimeOffsetPreview()));
+        previewClock.setCycleCount(Animation.INDEFINITE);
+        timeOffsetPreviewLabel.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                previewClock.stop();
+                return;
+            }
+            newScene.windowProperty().addListener((wObs, oldWin, newWin) -> {
+                if (newWin == null) {
+                    previewClock.stop();
+                    return;
+                }
+                newWin.showingProperty().addListener((sObs, wasShowing, isShowing) -> {
+                    if (isShowing) {
+                        updateTimeOffsetPreview();
+                        previewClock.play();
+                    } else {
+                        previewClock.stop();
+                    }
+                });
+                if (newWin.isShowing()) {
+                    updateTimeOffsetPreview();
+                    previewClock.play();
+                }
+            });
+        });
     }
 
     private void updateTimeOffsetPreview() {

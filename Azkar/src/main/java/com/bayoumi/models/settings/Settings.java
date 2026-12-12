@@ -9,6 +9,9 @@ import java.util.AbstractMap.SimpleEntry;
 // TODO: remove notifyObservers() values that doesn't need observers
 public class Settings extends PreferencesObservable {
 
+    public static final int MIN_TIME_OFFSET_MINUTES = -120;
+    public static final int MAX_TIME_OFFSET_MINUTES = 120;
+
     // ==== Singleton Pattern ====
     private static Settings instance = null;
 
@@ -28,9 +31,6 @@ public class Settings extends PreferencesObservable {
     private final SimpleEntry<PreferencesType, Boolean> enable24Format;
     private final SimpleEntry<PreferencesType, Boolean> minimized;
     private final SimpleEntry<PreferencesType, Language> language;
-    public static final int MIN_TIME_OFFSET_MINUTES = -120;
-    public static final int MAX_TIME_OFFSET_MINUTES = 120;
-
     private final SimpleEntry<PreferencesType, Integer> hijriOffset;
     private final SimpleEntry<PreferencesType, Integer> timeOffsetMinutes;
     private final SimpleEntry<PreferencesType, Boolean> sendUsageData;
