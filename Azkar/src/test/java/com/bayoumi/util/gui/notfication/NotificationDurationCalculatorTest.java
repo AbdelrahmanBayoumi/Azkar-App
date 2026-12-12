@@ -31,7 +31,11 @@ public class NotificationDurationCalculatorTest {
     }
 
     @Test
-    public void resolvesAutoOrFixedDurationBasedOnToggle() {
+    public void resolvesAutoOrFixedDurationAndIgnoresPunctuationTokens() {
+        assertEquals(4, NotificationDurationCalculator.calculateSeconds("... ، ؛ ؟"));
+        assertEquals(5, NotificationDurationCalculator.calculateSeconds("سبحان الله ، الحمد لله ، الله أكبر"));
+        assertEquals(5, NotificationDurationCalculator.calculateSeconds("أستغفر الله..أستغفر الله..أستغفر الله"));
+        assertEquals(1, NotificationDurationCalculator.resolveDurationSeconds(false, 0, "سبحان الله"));
         assertEquals(15, NotificationDurationCalculator.resolveDurationSeconds(false, 15, "سبحان الله"));
         assertEquals(7, NotificationDurationCalculator.resolveDurationSeconds(
                 true, 15, "one two three four five six seven eight nine ten eleven twelve"));

@@ -49,18 +49,20 @@ public class AzkarService {
             }
             StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_SHOWN);
 
-            AzkarSettings azkarSettings = Settings.getInstance().getAzkarSettings();
-            int durationSeconds = NotificationDurationCalculator.resolveDurationSeconds(
-                    azkarSettings.isAutoAzkarDuration(),
-                    azkarSettings.getAzkarDuration(),
-                    currentZekr.getText()
-            );
-            Platform.runLater(()
-                    -> Notification.create(new NotificationContent(currentZekr.getText(), null),
-                    durationSeconds,
-                    Settings.getInstance().getNotificationSettings().getPosition(),
-                    () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
-                    new NotificationAudio(azkarSettings.getAudioName(), azkarSettings.getVolume())));
+            String zekrText = currentZekr.getText();
+            Platform.runLater(() -> {
+                AzkarSettings azkarSettings = Settings.getInstance().getAzkarSettings();
+                int durationSeconds = NotificationDurationCalculator.resolveDurationSeconds(
+                        azkarSettings.isAutoAzkarDuration(),
+                        azkarSettings.getAzkarDuration(),
+                        zekrText
+                );
+                Notification.create(new NotificationContent(zekrText, null),
+                        durationSeconds,
+                        Settings.getInstance().getNotificationSettings().getPosition(),
+                        () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
+                        new NotificationAudio(azkarSettings.getAudioName(), azkarSettings.getVolume()));
+            });
             currentZekrIndex = (currentZekrIndex + 1) % AbsoluteZekr.absoluteZekrObservableList.size();
         },
                 azkarPeriodsController::getPeriod);

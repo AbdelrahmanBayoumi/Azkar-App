@@ -75,7 +75,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private JFXSlider volumeSlider;
     @FXML
-    private HBox volumeBox;
+    private HBox volumeBox, manualDurationRow;
     @FXML
     private VBox azkarDurationBox;
     @FXML
@@ -131,7 +131,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
         periodBox.disableProperty().bind(stopAzkar.selectedProperty());
         azkarDurationBox.disableProperty().bind(stopAzkar.selectedProperty());
-        azkarDuration.disableProperty().bind(autoAzkarDurationCheckBox.selectedProperty());
+        manualDurationRow.disableProperty().bind(autoAzkarDurationCheckBox.selectedProperty());
         // init Spinner Values
         IntegerSpinner.init(azkarPeriod);
         IntegerSpinner.init(azkarPeriod_hour);

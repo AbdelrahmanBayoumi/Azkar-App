@@ -17,12 +17,21 @@ public class NotificationDurationCalculator {
         if (text == null || text.trim().isEmpty()) {
             return MIN_DURATION_SECONDS;
         }
-        String[] words = text.trim().split("\\s+");
-        int estimatedSeconds = (words.length / WORDS_PER_SECOND) + BASE_SECONDS;
+        String[] rawTokens = text.trim().split("[\\s\\p{Punct}،؛؟…]+");
+        int wordCount = 0;
+        for (String token : rawTokens) {
+            if (!token.isEmpty()) {
+                wordCount++;
+            }
+        }
+        if (wordCount == 0) {
+            return MIN_DURATION_SECONDS;
+        }
+        int estimatedSeconds = (wordCount / WORDS_PER_SECOND) + BASE_SECONDS;
         return Math.max(MIN_DURATION_SECONDS, Math.min(MAX_DURATION_SECONDS, estimatedSeconds));
     }
 
     public static int resolveDurationSeconds(boolean autoDuration, int fixedDurationSeconds, String text) {
-        return autoDuration ? calculateSeconds(text) : fixedDurationSeconds;
+        return autoDuration ? calculateSeconds(text) : Math.max(1, fixedDurationSeconds);
     }
 }
