@@ -709,3 +709,69 @@ ProgressIndicator .spinner {
 ._25 {
     -fx-font-size: 25;
 }
+
+/* ============ DatePicker & Popup ============ */
+.date-picker > .text-field {
+    -fx-background-color: -fx-secondary-text;
+    -fx-text-fill: -fx-primary-text;
+    -fx-border-color: -fx-primary;
+    -fx-border-width: 0 0 1 0;
+}
+
+.date-picker > .arrow-button {
+    -fx-background-color: -fx-primary;
+}
+
+.date-picker > .arrow-button > .arrow {
+    -fx-background-color: -fx-primary-button-text;
+}
+
+.date-picker-popup {
+    -fx-background-color: -fx-bg;
+    -fx-border-color: -fx-primary;
+    -fx-border-width: 1;
+}
+
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: -fx-secondary;
+}
+
+.date-picker-popup > .month-year-pane .label {
+    -fx-text-fill: -fx-light-text;
+}
+
+.date-picker-popup > .month-year-pane > .spinner {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-background-radius: 0;
+}
+
+.date-picker-popup > .month-year-pane > .spinner > .button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+}
+
+.date-picker-popup > .month-year-pane > .spinner > .button > .left-arrow,
+.date-picker-popup > .month-year-pane > .spinner > .button > .right-arrow {
+    -fx-background-color: -fx-light-text;
+}
+
+.date-picker-popup > .calendar-grid {
+    -fx-background-color: -fx-bg;
+}
+
+.date-picker-popup > .calendar-grid > .day-cell {
+    -fx-background-color: -fx-secondary-text;
+    -fx-text-fill: -fx-primary-text;
+}
+
+.date-picker-popup > .calendar-grid > .day-cell:hover {
+    -fx-background-color: -fx-primary-light;
+    -fx-text-fill: -fx-primary-button-text;
+}
+
+.date-picker-popup > .calendar-grid > .selected,
+.date-picker-popup > .calendar-grid > .selected:hover {
+    -fx-background-color: -fx-primary;
+    -fx-text-fill: -fx-primary-button-text;
+}
