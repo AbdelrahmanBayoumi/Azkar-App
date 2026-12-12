@@ -2,15 +2,14 @@ package com.bayoumi.controllers.azkar.sebha;
 
 import com.bayoumi.models.azkar.SebhaItem;
 import com.bayoumi.models.settings.LanguageBundle;
-import com.bayoumi.models.settings.Settings;
 import com.bayoumi.storage.SebhaRepository;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
-import com.bayoumi.util.gui.HelperMethods;
 import com.jfoenix.controls.JFXButton;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
+import javafx.animation.PauseTransition;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -18,12 +17,13 @@ import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -31,16 +31,25 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Optional;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class SebhaController implements Initializable {
+
+    private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "sebha-repository-writer");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @FXML
     private VBox root;
@@ -56,6 +65,7 @@ public class SebhaController implements Initializable {
     private JFXButton addButton, resetCurrentButton, resetAllButton;
 
     private final ObservableList<SebhaItem> items = FXCollections.observableArrayList();
+    private final PauseTransition saveDebounce = new PauseTransition(Duration.millis(400));
     private Path storagePath;
     private ResourceBundle bundle;
 
@@ -70,6 +80,7 @@ public class SebhaController implements Initializable {
         resetCurrentButton.setText(Utility.toUTF(bundle.getString("sebha.resetCurrent")));
         resetAllButton.setText(Utility.toUTF(bundle.getString("sebha.resetAll")));
 
+        saveDebounce.setOnFinished(event -> persistItemsAsync());
         configureListView();
         items.setAll(SebhaRepository.load(storagePath));
         if (!items.isEmpty()) {
@@ -79,9 +90,10 @@ public class SebhaController implements Initializable {
     }
 
     public void attachStageCloseHook(Stage stage) {
-        stage.setOnCloseRequest(event -> persistItemsQuietly());
+        stage.setOnCloseRequest(event -> persistItemsSynchronously());
         if (stage.getScene() != null) {
-            stage.getScene().addEventFilter(KeyEvent.KEY_RELEASED, this::onKeyReleased);
+            stage.getScene().addEventFilter(KeyEvent.KEY_PRESSED, this::onSceneKeyPressed);
+            stage.getScene().addEventFilter(KeyEvent.KEY_RELEASED, this::onSceneKeyReleased);
         }
     }
 
@@ -114,12 +126,12 @@ public class SebhaController implements Initializable {
     @FXML
     private void onIncrementClicked() {
         SebhaItem selected = sebhaListView.getSelectionModel().getSelectedItem();
-        if (selected == null) {
+        if (selected == null || selected.isCompleted()) {
             return;
         }
         selected.increment();
         renderSelectedItem();
-        persistItemsQuietly();
+        scheduleDebouncedPersist();
     }
 
     @FXML
@@ -130,7 +142,7 @@ public class SebhaController implements Initializable {
         }
         selected.reset();
         renderSelectedItem();
-        persistItemsQuietly();
+        persistItemsSynchronously();
     }
 
     @FXML
@@ -142,55 +154,82 @@ public class SebhaController implements Initializable {
             item.reset();
         }
         renderSelectedItem();
-        persistItemsQuietly();
+        persistItemsSynchronously();
     }
 
     @FXML
     private void onAddClicked() {
-        String zekrText = promptForText(
-                Utility.toUTF(bundle.getString("sebha.addTitle")),
-                Utility.toUTF(bundle.getString("sebha.enterZekr")),
-                ""
-        );
-        if (zekrText == null || zekrText.trim().isEmpty()) {
+        String zekrText = promptForText(Utility.toUTF(bundle.getString("sebha.enterZekr")), "");
+        if (zekrText == null) {
             return;
         }
         int targetCount = promptForTargetCount(33);
         if (targetCount <= 0) {
             return;
         }
-        SebhaItem newItem = new SebhaItem(UUID.randomUUID().toString(), zekrText.trim(), targetCount, 0);
+        SebhaItem newItem = new SebhaItem(UUID.randomUUID().toString(), zekrText, targetCount, 0);
         items.add(newItem);
         sebhaListView.getSelectionModel().select(newItem);
-        persistItemsQuietly();
+        persistItemsSynchronously();
     }
 
-    @FXML
-    private void onKeyReleased(KeyEvent event) {
-        if (event.getCode() == KeyCode.SPACE || event.getCode() == KeyCode.UP) {
-            onIncrementClicked();
-        } else if (event.getCode() == KeyCode.R) {
-            onResetCurrentClicked();
+    private void onSceneKeyPressed(KeyEvent event) {
+        if (shouldHandleShortcut(event)) {
+            event.consume();
         }
     }
 
+    private void onSceneKeyReleased(KeyEvent event) {
+        if (!shouldHandleShortcut(event)) {
+            return;
+        }
+        event.consume();
+        if (event.getCode() == KeyCode.R) {
+            onResetCurrentClicked();
+        } else {
+            onIncrementClicked();
+        }
+    }
+
+    private boolean shouldHandleShortcut(KeyEvent event) {
+        if (isTextInputFocused()) {
+            return false;
+        }
+        KeyCode code = event.getCode();
+        if (code == KeyCode.SPACE) {
+            return true;
+        }
+        if (code == KeyCode.UP) {
+            return !sebhaListView.isFocused();
+        }
+        return code == KeyCode.R
+                && !event.isControlDown()
+                && !event.isAltDown()
+                && !event.isMetaDown()
+                && !event.isShortcutDown();
+    }
+
+    private boolean isTextInputFocused() {
+        if (root.getScene() == null) {
+            return false;
+        }
+        Node focusOwner = root.getScene().getFocusOwner();
+        return focusOwner instanceof TextInputControl;
+    }
+
     private void editItem(SebhaItem item) {
-        String updatedText = promptForText(
-                Utility.toUTF(bundle.getString("sebha.editTitle")),
-                Utility.toUTF(bundle.getString("sebha.enterZekr")),
-                item.getText()
-        );
-        if (updatedText == null || updatedText.trim().isEmpty()) {
+        String updatedText = promptForText(Utility.toUTF(bundle.getString("sebha.enterZekr")), item.getText());
+        if (updatedText == null) {
             return;
         }
         int updatedTarget = promptForTargetCount(item.getTargetCount());
         if (updatedTarget <= 0) {
             return;
         }
-        item.setText(updatedText.trim());
+        item.setText(updatedText);
         item.setTargetCount(updatedTarget);
         renderSelectedItem();
-        persistItemsQuietly();
+        persistItemsSynchronously();
     }
 
     private void deleteItem(SebhaItem item) {
@@ -206,82 +245,107 @@ public class SebhaController implements Initializable {
         int nextSelection = Math.min(removedIndex, items.size() - 1);
         sebhaListView.getSelectionModel().select(nextSelection);
         renderSelectedItem();
-        persistItemsQuietly();
+        persistItemsSynchronously();
     }
 
-    private String promptForText(String title, String header, String initialValue) {
-        TextInputDialog dialog = new TextInputDialog(initialValue);
-        dialog.setTitle(title);
-        dialog.setHeaderText(header);
-        dialog.setContentText("");
-        styleDialog(dialog);
-        Optional<String> result = dialog.showAndWait();
-        return result.orElse(null);
+    private String promptForText(String prompt, String initialValue) {
+        String result = BuilderUI.showEditTextField(prompt, initialValue);
+        if (result == null || result.trim().isEmpty()) {
+            return null;
+        }
+        return result.trim();
     }
 
     private int promptForTargetCount(int initialTarget) {
-        TextInputDialog dialog = new TextInputDialog(String.valueOf(initialTarget));
-        dialog.setTitle(Utility.toUTF(bundle.getString("sebha.targetTitle")));
-        dialog.setHeaderText(Utility.toUTF(bundle.getString("sebha.enterTarget")));
-        dialog.setContentText("");
-        styleDialog(dialog);
-        Optional<String> result = dialog.showAndWait();
-        if (!result.isPresent()) {
-            return -1;
-        }
-        int parsed = Utility.parseIntOrZero(result.get().trim());
-        if (parsed <= 0) {
+        String currentInput = String.valueOf(initialTarget);
+        while (true) {
+            String raw = BuilderUI.showEditTextField(Utility.toUTF(bundle.getString("sebha.enterTarget")), currentInput);
+            if (raw == null || raw.trim().isEmpty()) {
+                return -1;
+            }
+            int parsed = Utility.parseIntOrZero(raw.trim());
+            if (parsed > 0) {
+                return parsed;
+            }
             BuilderUI.showOkAlert(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("sebha.invalidTarget")), bundle);
-            return -1;
-        }
-        return parsed;
-    }
-
-    private void styleDialog(TextInputDialog dialog) {
-        dialog.getDialogPane().getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
-        dialog.getDialogPane().setNodeOrientation(root.getNodeOrientation());
-        if (dialog.getDialogPane().getScene() != null && dialog.getDialogPane().getScene().getWindow() instanceof Stage) {
-            HelperMethods.SetIcon((Stage) dialog.getDialogPane().getScene().getWindow());
+            currentInput = raw.trim();
         }
     }
 
-    private void persistItemsQuietly() {
+    private void scheduleDebouncedPersist() {
+        saveDebounce.playFromStart();
+    }
+
+    private void persistItemsAsync() {
+        List<SebhaItem> snapshot = copyItemsSnapshot();
+        Path targetPath = storagePath;
+        SAVE_EXECUTOR.execute(() -> writeSnapshotQuietly(targetPath, snapshot));
+    }
+
+    private void persistItemsSynchronously() {
+        saveDebounce.stop();
+        writeSnapshotQuietly(storagePath, copyItemsSnapshot());
+    }
+
+    private List<SebhaItem> copyItemsSnapshot() {
+        List<SebhaItem> snapshot = new ArrayList<>(items.size());
+        for (SebhaItem item : items) {
+            snapshot.add(new SebhaItem(item.getId(), item.getText(), item.getTargetCount(), item.getCurrentCount()));
+        }
+        return snapshot;
+    }
+
+    private void writeSnapshotQuietly(Path targetPath, List<SebhaItem> snapshot) {
         try {
-            SebhaRepository.save(storagePath, new ArrayList<>(items));
+            SebhaRepository.save(targetPath, snapshot);
         } catch (IOException ex) {
-            Logger.error("Failed to save sebha items", ex, getClass().getName() + ".persistItemsQuietly()");
+            Logger.error("Failed to save sebha items", ex, getClass().getName() + ".writeSnapshotQuietly()");
         }
     }
 
     private final class SebhaListCell extends ListCell<SebhaItem> {
+        private final Label nameLabel = new Label();
+        private final Label countLabel = new Label();
+        private final HBox row;
+        private SebhaItem currentItem;
+
+        private SebhaListCell() {
+            nameLabel.getStyleClass().addAll("font-text-bold", "_15", "sebha-item-name");
+            nameLabel.setWrapText(true);
+            nameLabel.setMaxWidth(175);
+
+            countLabel.getStyleClass().addAll("font-text-medium", "_13", "sebha-item-count");
+
+            VBox textBox = new VBox(2, nameLabel, countLabel);
+            HBox.setHgrow(textBox, Priority.ALWAYS);
+
+            JFXButton editBtn = createIconButton(FontAwesomeIcon.EDIT, () -> {
+                if (currentItem != null) {
+                    editItem(currentItem);
+                }
+            });
+            JFXButton deleteBtn = createIconButton(FontAwesomeIcon.TRASH, () -> {
+                if (currentItem != null) {
+                    deleteItem(currentItem);
+                }
+            });
+
+            row = new HBox(8, textBox, editBtn, deleteBtn);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setPadding(new Insets(6, 4, 6, 4));
+        }
+
         @Override
         protected void updateItem(SebhaItem item, boolean empty) {
             super.updateItem(item, empty);
-            setStyle("-fx-background-color: transparent;");
+            currentItem = item;
             if (empty || item == null) {
                 setGraphic(null);
                 setText(null);
                 return;
             }
-            Label nameLabel = new Label(item.getText());
-            nameLabel.getStyleClass().addAll("font-text-bold", "_15");
-            nameLabel.setStyle("-fx-text-fill: -fx-primary-text;");
-            nameLabel.setWrapText(true);
-            nameLabel.setMaxWidth(180);
-
-            Label countLabel = new Label(item.getCurrentCount() + " / " + item.getTargetCount());
-            countLabel.getStyleClass().addAll("font-text-medium", "_13");
-            countLabel.setStyle("-fx-text-fill: -fx-primary-text; -fx-opacity: 0.75;");
-
-            VBox textBox = new VBox(2, nameLabel, countLabel);
-            HBox.setHgrow(textBox, Priority.ALWAYS);
-
-            JFXButton editBtn = createIconButton(FontAwesomeIcon.EDIT, () -> editItem(item));
-            JFXButton deleteBtn = createIconButton(FontAwesomeIcon.TRASH, () -> deleteItem(item));
-
-            HBox row = new HBox(8, textBox, editBtn, deleteBtn);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.setPadding(new Insets(6, 4, 6, 4));
+            nameLabel.setText(item.getText());
+            countLabel.setText(item.getCurrentCount() + " / " + item.getTargetCount());
             setGraphic(row);
         }
 

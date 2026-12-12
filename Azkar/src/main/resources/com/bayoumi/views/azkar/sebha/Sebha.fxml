@@ -8,6 +8,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.effect.DropShadow?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
@@ -53,7 +54,7 @@
             <padding>
                 <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
             </padding>
-            <ListView fx:id="sebhaListView" focusTraversable="false" style="-fx-background-color: transparent;" VBox.vgrow="ALWAYS" />
+            <ListView fx:id="sebhaListView" focusTraversable="false" styleClass="sebha-list" VBox.vgrow="ALWAYS" />
         </VBox>
         <VBox alignment="CENTER" spacing="22.0" styleClass="white-box" HBox.hgrow="ALWAYS">
             <padding>
@@ -69,9 +70,13 @@
                         <String fx:value="_15" />
                     </styleClass>
                 </Label>
-                <TextFlow textAlignment="CENTER">
-                    <Text fx:id="activeZekrText" strokeType="OUTSIDE" strokeWidth="0.0" style="-fx-font-size: 28;" styleClass="zekr-text" text="سبحان الله" />
-                </TextFlow>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent;" styleClass="root" VBox.vgrow="ALWAYS">
+                    <content>
+                        <TextFlow textAlignment="CENTER">
+                            <Text fx:id="activeZekrText" strokeType="OUTSIDE" strokeWidth="0.0" style="-fx-font-size: 28;" styleClass="zekr-text" text="سبحان الله" />
+                        </TextFlow>
+                    </content>
+                </ScrollPane>
                 <Label fx:id="counterLabel" text="0 / 33">
                     <styleClass>
                         <String fx:value="font-text-bold" />
