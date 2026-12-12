@@ -19,6 +19,7 @@ public class AzkarSettings extends Observable {
     private boolean isStopped;
     private int volume;
     private int timedAzkarFontSize;
+    private volatile boolean closeTimedAzkarOnCompletion;
     private int prayerVolume;
     private int azkarDuration;
 
@@ -40,6 +41,7 @@ public class AzkarSettings extends Observable {
         this.volume = Preferences.getInstance().getInt(PreferencesType.VOLUME);
         this.prayerVolume = Preferences.getInstance().getInt(PreferencesType.PRAYER_VOLUME);
         this.timedAzkarFontSize = Preferences.getInstance().getInt(PreferencesType.TIMED_AZKAR_FONT_SIZE);
+        this.closeTimedAzkarOnCompletion = Preferences.getInstance().getBoolean(PreferencesType.CLOSE_TIMED_AZKAR_ON_COMPLETION);
         this.azkarDuration = Preferences.getInstance().getInt(PreferencesType.AZKAR_DURATION);
 
     }
@@ -54,6 +56,15 @@ public class AzkarSettings extends Observable {
         this.timedAzkarFontSize = timedAzkarFontSize;
         // 2. save value to DB
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_FONT_SIZE, timedAzkarFontSize + "");
+    }
+
+    public boolean isCloseTimedAzkarOnCompletion() {
+        return closeTimedAzkarOnCompletion;
+    }
+
+    public void setCloseTimedAzkarOnCompletion(boolean closeTimedAzkarOnCompletion) {
+        this.closeTimedAzkarOnCompletion = closeTimedAzkarOnCompletion;
+        Preferences.getInstance().set(PreferencesType.CLOSE_TIMED_AZKAR_ON_COMPLETION, String.valueOf(closeTimedAzkarOnCompletion));
     }
 
     public int getMorningAzkarOffset() {
