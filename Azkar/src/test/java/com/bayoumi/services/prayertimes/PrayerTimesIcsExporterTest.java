@@ -133,6 +133,36 @@ public class PrayerTimesIcsExporterTest {
         assertEquals(start.plusDays(365), range.getEndDate());
     }
 
+    @Test
+    public void includesRfc5545VtimezoneForFixedAndDstZones() {
+        ResourceBundle enBundle = ResourceBundle.getBundle("bundles.language", new Locale("en"));
+
+        ExportRequest utcRequest = new ExportRequest(
+                DateRange.of(LocalDate.of(2026, 3, 12), LocalDate.of(2026, 3, 12)),
+                ZoneId.of("UTC"),
+                "Greenwich",
+                enBundle
+        );
+        String utcIcs = PrayerTimesIcsExporter.buildIcs(utcRequest,
+                d -> calculateSamplePrayerTimes(d, false, 0));
+        assertTrue(utcIcs.contains("BEGIN:VTIMEZONE\r\nTZID:UTC\r\n"));
+        assertTrue(utcIcs.contains("TZOFFSETFROM:+0000\r\nTZOFFSETTO:+0000\r\n"));
+
+        ZoneId nyZone = ZoneId.of("America/New_York");
+        ExportRequest nyDstRequest = new ExportRequest(
+                DateRange.of(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 15)),
+                nyZone,
+                "New York",
+                enBundle
+        );
+        String nyIcs = PrayerTimesIcsExporter.buildIcs(nyDstRequest,
+                d -> calculateSamplePrayerTimes(d, false, 0));
+        assertTrue(nyIcs.contains("BEGIN:VTIMEZONE\r\nTZID:America/New_York\r\n"));
+        assertTrue(nyIcs.contains("BEGIN:STANDARD\r\n"));
+        assertTrue(nyIcs.contains("BEGIN:DAYLIGHT\r\n"));
+        assertTrue(nyIcs.contains("END:VTIMEZONE\r\n"));
+    }
+
     private int countOccurrences(String text, String token) {
         int count = 0;
         int index = 0;

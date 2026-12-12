@@ -58,7 +58,7 @@
             <padding>
                 <Insets top="8.0" />
             </padding>
-            <JFXButton fx:id="exportButton" minWidth="140.0" onAction="#onExportClicked" text="تصدير">
+            <JFXButton fx:id="exportButton" defaultButton="true" minWidth="140.0" onAction="#onExportClicked" text="تصدير">
                 <styleClass>
                     <String fx:value="primary-button" />
                     <String fx:value="font-text-bold" />
@@ -68,7 +68,7 @@
                     <Insets bottom="8.0" left="18.0" right="18.0" top="8.0" />
                 </padding>
             </JFXButton>
-            <JFXButton fx:id="cancelButton" minWidth="110.0" onAction="#onCancelClicked" text="إلغاء">
+            <JFXButton fx:id="cancelButton" cancelButton="true" minWidth="110.0" onAction="#onCancelClicked" text="إلغاء">
                 <styleClass>
                     <String fx:value="gray-button" />
                     <String fx:value="font-text-bold" />

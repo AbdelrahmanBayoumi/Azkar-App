@@ -50,6 +50,8 @@ public class ExportPrayerTimesController implements Initializable {
 
         startDatePicker.valueProperty().addListener((obs, oldVal, newVal) -> clearError());
         endDatePicker.valueProperty().addListener((obs, oldVal, newVal) -> clearError());
+        startDatePicker.getEditor().textProperty().addListener((obs, oldVal, newVal) -> clearError());
+        endDatePicker.getEditor().textProperty().addListener((obs, oldVal, newVal) -> clearError());
 
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
     }
@@ -99,15 +101,19 @@ public class ExportPrayerTimesController implements Initializable {
     private boolean commitDatePickerInput(DatePicker picker) {
         String text = picker.getEditor().getText();
         if (text == null || text.trim().isEmpty()) {
-            return picker.getValue() != null;
+            picker.setValue(null);
+            return false;
         }
         try {
-            LocalDate parsed = picker.getConverter().fromString(text);
-            if (parsed != null) {
-                picker.setValue(parsed);
+            LocalDate parsed = picker.getConverter().fromString(text.trim());
+            if (parsed == null) {
+                picker.setValue(null);
+                return false;
             }
-            return picker.getValue() != null;
+            picker.setValue(parsed);
+            return true;
         } catch (RuntimeException ex) {
+            picker.setValue(null);
             return false;
         }
     }
@@ -120,10 +126,20 @@ public class ExportPrayerTimesController implements Initializable {
                 new FileChooser.ExtensionFilter("iCalendar (*.ics)", "*.ics")
         );
         File selected = fileChooser.showSaveDialog(root.getScene().getWindow());
-        if (selected != null && !selected.getName().toLowerCase(Locale.ROOT).endsWith(".ics")) {
-            return new File(selected.getParentFile(), selected.getName() + ".ics");
+        if (selected == null || selected.getName().toLowerCase(Locale.ROOT).endsWith(".ics")) {
+            return selected;
         }
-        return selected;
+        File resolved = new File(selected.getParentFile(), selected.getName() + ".ics");
+        if (resolved.exists()) {
+            String message = String.format(
+                    Utility.toUTF(bundle.getString("prayerTimesExport.overwriteConfirm")),
+                    resolved.getName()
+            );
+            if (!BuilderUI.showConfirmAlert(true, message)) {
+                return null;
+            }
+        }
+        return resolved;
     }
 
     private void writeCalendarFile(DateRange dateRange, File targetFile) {
@@ -153,11 +169,19 @@ public class ExportPrayerTimesController implements Initializable {
         errorLabel.setText(message);
         errorLabel.setVisible(true);
         errorLabel.setManaged(true);
+        resizeStageToScene();
     }
 
     private void clearError() {
         errorLabel.setText("");
         errorLabel.setVisible(false);
         errorLabel.setManaged(false);
+        resizeStageToScene();
+    }
+
+    private void resizeStageToScene() {
+        if (root.getScene() != null && root.getScene().getWindow() instanceof Stage) {
+            ((Stage) root.getScene().getWindow()).sizeToScene();
+        }
     }
 }

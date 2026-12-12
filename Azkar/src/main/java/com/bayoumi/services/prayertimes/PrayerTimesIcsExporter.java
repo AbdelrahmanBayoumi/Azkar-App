@@ -18,7 +18,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.zone.ZoneOffsetTransition;
+import java.time.zone.ZoneRules;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.function.Function;
@@ -119,6 +123,7 @@ public class PrayerTimesIcsExporter {
         RenderContext context = new RenderContext(request, stampUtc);
         StringBuilder builder = new StringBuilder();
         appendCalendarHeader(builder, request.getZoneId());
+        appendVTimezone(builder, request.getZoneId(), request.getDateRange());
 
         LocalDate current = request.getDateRange().getStartDate();
         LocalDate end = request.getDateRange().getEndDate();
@@ -147,6 +152,66 @@ public class PrayerTimesIcsExporter {
                 .append("CALSCALE:GREGORIAN").append(CRLF)
                 .append("METHOD:PUBLISH").append(CRLF)
                 .append("X-WR-TIMEZONE:").append(zoneId.getId()).append(CRLF);
+    }
+
+    private static void appendVTimezone(StringBuilder builder, ZoneId zoneId, DateRange dateRange) {
+        builder.append("BEGIN:VTIMEZONE").append(CRLF)
+                .append("TZID:").append(zoneId.getId()).append(CRLF);
+        ZoneRules rules = zoneId.getRules();
+        Instant rangeStart = dateRange.getStartDate().atStartOfDay(zoneId).toInstant();
+        Instant rangeEnd = dateRange.getEndDate().plusDays(1).atStartOfDay(zoneId).toInstant();
+        List<ZoneOffsetTransition> transitions = collectRelevantTransitions(rules, rangeStart, rangeEnd);
+        if (transitions.isEmpty()) {
+            String offset = formatIcsOffset(rules.getOffset(rangeStart));
+            appendTimezoneObservance(builder, "STANDARD", LocalDateTime.of(1970, 1, 1, 0, 0), offset, offset);
+        } else {
+            for (ZoneOffsetTransition transition : transitions) {
+                String type = rules.isDaylightSavings(transition.getInstant()) ? "DAYLIGHT" : "STANDARD";
+                appendTimezoneObservance(
+                        builder,
+                        type,
+                        transition.getDateTimeBefore(),
+                        formatIcsOffset(transition.getOffsetBefore()),
+                        formatIcsOffset(transition.getOffsetAfter())
+                );
+            }
+        }
+        builder.append("END:VTIMEZONE").append(CRLF);
+    }
+
+    private static List<ZoneOffsetTransition> collectRelevantTransitions(ZoneRules rules, Instant start, Instant end) {
+        List<ZoneOffsetTransition> result = new ArrayList<>();
+        ZoneOffsetTransition prior = rules.previousTransition(start);
+        if (prior != null) {
+            result.add(prior);
+        }
+        ZoneOffsetTransition next = rules.nextTransition(start.minusMillis(1));
+        while (next != null && next.getInstant().isBefore(end)) {
+            result.add(next);
+            next = rules.nextTransition(next.getInstant());
+        }
+        return result;
+    }
+
+    private static void appendTimezoneObservance(StringBuilder builder, String type, LocalDateTime dtStart,
+                                                 String offsetFrom, String offsetTo) {
+        builder.append("BEGIN:").append(type).append(CRLF)
+                .append("DTSTART:").append(LOCAL_ICS_FORMATTER.format(dtStart)).append(CRLF)
+                .append("TZOFFSETFROM:").append(offsetFrom).append(CRLF)
+                .append("TZOFFSETTO:").append(offsetTo).append(CRLF)
+                .append("END:").append(type).append(CRLF);
+    }
+
+    private static String formatIcsOffset(ZoneOffset offset) {
+        int totalSeconds = offset.getTotalSeconds();
+        if (totalSeconds == 0) {
+            return "+0000";
+        }
+        String sign = totalSeconds >= 0 ? "+" : "-";
+        int abs = Math.abs(totalSeconds);
+        int hours = abs / 3600;
+        int minutes = (abs % 3600) / 60;
+        return String.format("%s%02d%02d", sign, hours, minutes);
     }
 
     private static void appendDayEvents(StringBuilder builder, LocalDate date, PrayerTimes prayerTimes,
@@ -217,6 +282,7 @@ public class PrayerTimesIcsExporter {
                 .replace(";", "\\;")
                 .replace(",", "\\,")
                 .replace("\r\n", "\\n")
+                .replace("\r", "\\n")
                 .replace("\n", "\\n");
     }
 }
