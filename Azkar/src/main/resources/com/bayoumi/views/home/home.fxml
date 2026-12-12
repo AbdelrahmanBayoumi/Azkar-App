@@ -5,6 +5,7 @@
 <?import de.jensd.fx.glyphs.materialdesignicons.MaterialDesignIconView?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.Cursor?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
@@ -25,12 +26,20 @@
          </padding>
          <HBox alignment="CENTER" nodeOrientation="RIGHT_TO_LEFT">
             <children>
-               <Label fx:id="hijriDate" style="-fx-text-fill: -fx-light-text;" text="DD MMMM YYYY">
-                  <styleClass>
-                     <String fx:value="font-text-medium" />
-                     <String fx:value="_20" />
-                  </styleClass>
-               </Label>
+               <HBox fx:id="hijriDateBox" alignment="CENTER" onMouseClicked="#goToHijriEvents" spacing="8.0" style="-fx-padding: 2 6 2 6; -fx-background-radius: 10;">
+                  <cursor>
+                     <Cursor fx:constant="HAND" />
+                  </cursor>
+                  <children>
+                     <FontAwesomeIconView glyphName="CALENDAR" size="18" style="-fx-fill: -fx-light-text;" />
+                     <Label fx:id="hijriDate" style="-fx-text-fill: -fx-light-text;" text="DD MMMM YYYY">
+                        <styleClass>
+                           <String fx:value="font-text-medium" />
+                           <String fx:value="_20" />
+                        </styleClass>
+                     </Label>
+                  </children>
+               </HBox>
                <HBox alignment="CENTER" HBox.hgrow="ALWAYS">
                   <Label fx:id="day" style="-fx-text-fill: -fx-light-text;" text="السبت">
                      <styleClass>

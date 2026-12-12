@@ -24,7 +24,8 @@ public enum Locations {
     DownloadResources("/com/bayoumi/views/dialog/DownloadResources.fxml"),
     Onboarding("/com/bayoumi/views/onboarding/Onboarding.fxml"),
     VersionInstalled("/com/bayoumi/views/onboarding/VersionInstalled.fxml"),
-    Feedback("/com/bayoumi/views/feedback/Feedback.fxml");
+    Feedback("/com/bayoumi/views/feedback/Feedback.fxml"),
+    HijriEvents("/com/bayoumi/views/events/HijriEvents.fxml");
 
     private final String name;
 

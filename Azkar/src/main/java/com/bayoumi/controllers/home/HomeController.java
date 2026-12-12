@@ -21,6 +21,7 @@ import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
+import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
@@ -77,7 +78,7 @@ public class HomeController implements Initializable {
     @FXML
     private Button morningAzkarButton, nightAzkarButton, settingsButton;
     @FXML
-    private HBox mainContainer, remainingTimeBox;
+    private HBox mainContainer, remainingTimeBox, hijriDateBox;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -161,6 +162,7 @@ public class HomeController implements Initializable {
         morningAzkarButton.setText(Utility.toUTF(bundle.getString("morningAzkar")));
         nightAzkarButton.setText(Utility.toUTF(bundle.getString("nightAzkar")));
         settingsButton.setText(Utility.toUTF(bundle.getString("settings")));
+        PopOverUtil.init(hijriDateBox, Utility.toUTF(bundle.getString("hijriEvents.tooltip")));
     }
 
 
@@ -241,6 +243,20 @@ public class HomeController implements Initializable {
             stage.showAndWait();
         } catch (Exception e) {
             Logger.error(null, e, getClass().getName() + ".showTimedAzkar()");
+        }
+    }
+
+    @FXML
+    private void goToHijriEvents() {
+        try {
+            final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.HijriEvents.toString()));
+            final Scene scene = new Scene(fxmlLoader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            final Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("hijriEvents.title")));
+            HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
+            stage.showAndWait();
+        } catch (Exception e) {
+            Logger.error(null, e, getClass().getName() + ".goToHijriEvents()");
         }
     }
 
