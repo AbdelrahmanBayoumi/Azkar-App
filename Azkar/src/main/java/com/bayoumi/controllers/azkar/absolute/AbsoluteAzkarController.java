@@ -60,7 +60,13 @@ public class AbsoluteAzkarController implements Initializable {
         AbsoluteZekr.fetchData();
         setupExpandOnHover(returnToDefaultBTN);
         setupExpandOnHover(deleteAllBTN);
-        deleteAllBTN.disableProperty().bind(Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList));
+        deleteAllBTN.disableProperty().bind(
+                Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList)
+                        .or(AbsoluteZekr.deleteAllInProgressProperty())
+        );
+        returnToDefaultBTN.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
+        addButton.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
+        azkarTable.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
     }
 
     private void setupExpandOnHover(JFXButton button) {

@@ -22,8 +22,8 @@ public class AbsoluteZekrDeleteAllTest {
         File dbFile = tempFolder.newFile("test.db");
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
              Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE absolute_zekr (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT);");
-            statement.execute("CREATE TABLE absolute_zekr_default (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT);");
+            statement.execute("CREATE TABLE absolute_zekr (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL);");
+            statement.execute("CREATE TABLE absolute_zekr_default (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL);");
             statement.execute("INSERT INTO absolute_zekr (text) VALUES ('سبحان الله'), ('الحمد لله');");
             statement.execute("INSERT INTO absolute_zekr_default (text) VALUES ('سبحان الله وبحمده');");
 
@@ -34,7 +34,11 @@ public class AbsoluteZekrDeleteAllTest {
             assertEquals(0, countRows(statement, "absolute_zekr"));
             assertEquals(1, countRows(statement, "absolute_zekr_default"));
 
-            // Calling deleteAllFromDatabase on an already empty table succeeds cleanly.
+            // Restoring defaults after deleteAll repopulates absolute_zekr cleanly.
+            statement.execute("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;");
+            assertEquals(1, countRows(statement, "absolute_zekr"));
+
+            // Calling deleteAllFromDatabase on an already cleared table succeeds cleanly.
             AbsoluteZekr.deleteAllFromDatabase(connection);
             assertEquals(0, countRows(statement, "absolute_zekr"));
         }
