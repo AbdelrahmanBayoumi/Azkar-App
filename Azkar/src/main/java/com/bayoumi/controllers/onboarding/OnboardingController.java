@@ -117,6 +117,7 @@ public class OnboardingController implements Initializable {
         // TODO: remove this duplicated code
         boolean isManualSelected = prayerTimeSettings.isManualLocationSelected();
         if (!isManualSelected && selectLocationController.isAutoDetectionValid()) {
+            prayerTimeSettings.setCustomCoordinates(false);
             prayerTimeSettings.setCountry(selectLocationController.autoCountry.getText());
             prayerTimeSettings.setCity(selectLocationController.autoCity.getText());
             prayerTimeSettings.setLatitude(Double.parseDouble(selectLocationController.autoLatitude.getText()));
@@ -125,10 +126,21 @@ public class OnboardingController implements Initializable {
             if (!isManualSelected) {
                 prayerTimeSettings.setManualLocationSelected(true);
             }
-            prayerTimeSettings.setCountry(selectLocationController.countries.getValue().getCode());
-            prayerTimeSettings.setCity(selectLocationController.cities.getValue().getEnglishName());
-            prayerTimeSettings.setLatitude(Double.parseDouble(selectLocationController.manualLatitude.getText()));
-            prayerTimeSettings.setLongitude(Double.parseDouble(selectLocationController.manualLongitude.getText()));
+            if (selectLocationController.countries.getValue() != null) {
+                prayerTimeSettings.setCountry(selectLocationController.countries.getValue().getCode());
+            }
+            if (selectLocationController.cities.getValue() != null) {
+                prayerTimeSettings.setCity(selectLocationController.cities.getValue().getEnglishName());
+            }
+            if (selectLocationController.isCustomCoordinatesSelected()) {
+                if (!selectLocationController.applyCustomCoordinates()) {
+                    return;
+                }
+            } else {
+                prayerTimeSettings.setCustomCoordinates(false);
+                prayerTimeSettings.setLatitude(Double.parseDouble(selectLocationController.manualLatitude.getText()));
+                prayerTimeSettings.setLongitude(Double.parseDouble(selectLocationController.manualLongitude.getText()));
+            }
         }
 
         prayerTimeSettings.setMethod(calculationsController.methodComboBox.getValue());

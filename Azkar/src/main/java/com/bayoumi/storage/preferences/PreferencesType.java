@@ -20,6 +20,7 @@ public enum PreferencesType implements KeyValueDefault {
     LATITUDE("latitude", "27.556363"),
     LONGITUDE("longitude", "30.807579"),
     IS_MANUAL_LOCATION_SELECTED("IS_MANUAL_LOCATION_SELECTED", "true"),
+    IS_CUSTOM_COORDINATES("is_custom_coordinates", "false"),
     ADHAN_AUDIO("adhan_audio", "adhan-abdulbasit-abdusamad.mp3"),
 
     // ======= Azkar Settings =======

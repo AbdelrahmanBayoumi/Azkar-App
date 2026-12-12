@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.jfoenix.controls.JFXButton?>
+<?import com.jfoenix.controls.JFXCheckBox?>
 <?import com.jfoenix.controls.JFXComboBox?>
 <?import com.jfoenix.controls.JFXTextField?>
 <?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
@@ -10,6 +11,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -94,6 +96,37 @@
                         </JFXTextField>
                      </children>
                   </HBox>
+                  <VBox spacing="6.0">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <JFXCheckBox fx:id="customCoordinatesCheckBox" focusTraversable="false" minWidth="-Infinity" onAction="#onCustomCoordinatesToggle" text="إدخال الإحداثيات يدويًا">
+                                 <styleClass>
+                                    <String fx:value="font-text-bold" />
+                                    <String fx:value="_15" />
+                                 </styleClass>
+                              </JFXCheckBox>
+                              <Region HBox.hgrow="ALWAYS" />
+                              <JFXButton fx:id="applyCoordinatesButton" focusTraversable="false" managed="false" minWidth="-Infinity" onAction="#onApplyCustomCoordinates" text="تطبيق" visible="false">
+                                 <styleClass>
+                                    <String fx:value="primary-button" />
+                                    <String fx:value="font-text-bold" />
+                                    <String fx:value="_15" />
+                                 </styleClass>
+                                 <padding>
+                                    <Insets bottom="6.0" left="14.0" right="14.0" top="6.0" />
+                                 </padding>
+                              </JFXButton>
+                           </children>
+                        </HBox>
+                        <Label fx:id="coordinatesErrorLabel" managed="false" style="-fx-text-fill: -fx-red;" visible="false" wrapText="true">
+                           <styleClass>
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_13" />
+                           </styleClass>
+                        </Label>
+                     </children>
+                  </VBox>
                </children>
             </VBox>
             <VBox fx:id="autoContainer" alignment="TOP_CENTER" spacing="30.0" visible="false" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
