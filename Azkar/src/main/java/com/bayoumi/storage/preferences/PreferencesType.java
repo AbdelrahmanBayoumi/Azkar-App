@@ -52,6 +52,7 @@ public enum PreferencesType implements KeyValueDefault {
     ENABLE_24_FORMAT("enable_24_format", "false"),
     MINIMIZED("minimized", "false"),
     AUTOMATIC_CHECK_FOR_UPDATES("automatic_check_for_updates", "true"),
+    SKIPPED_UPDATE_VERSION("skipped_update_version", ""),
     SEND_USAGE_DATA("send_usage_data", "true"),
     APP_VERSION("app_version", "0"),
     WEEK_START("week_start", Instant.EPOCH.toString());

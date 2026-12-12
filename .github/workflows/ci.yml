@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Azkar
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 8 with JavaFX
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '8'
+          java-package: jdk+fx
+          cache: maven
+          cache-dependency-path: Azkar/pom.xml
+
+      - name: Run unit tests
+        run: mvn -B -ntp test
+        env:
+          TZ: UTC
+          MAVEN_OPTS: -Djava.awt.headless=true

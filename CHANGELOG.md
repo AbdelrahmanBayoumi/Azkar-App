@@ -1,7 +1,17 @@
 <h1 align=center>📜 Changelog - سجل التغيير</h1>
 <p align=center>سجل التغيير هو ملف يحتوي على قائمة مرتبة ترتيبًا زمنيًا بالتغييرات الملحوظة لكل إصدار من المشروع.</p>
 
-## [Unreleased](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.0...HEAD)
+## [Unreleased](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.1...HEAD)
+
+## [1.3.1](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.0...1.3.1) - Unreleased yet
+
+### Fix
+
+- 🔊 Add a delete button on each uploaded custom Adhan audio in the Adhan list [#103](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/103)
+- 🛠️ Harden GitHub release version parsing, retry logging, and notification owner window lifecycle [#124](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/124)
+- 🔒 Fix false "already running" single-instance startup lock [#97](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/97)
+- 🕒 Update bundled JRE timezone data (fixes Morocco prayer times) [#121](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/121)
+- 🗺️ Update locations database: more countries and cities, more Arabic names [#93](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/93) [#104](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/104) [#106](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/106)
 
 ## [1.3.0](https://github.com/AbdelrahmanBayoumi/Azkar-App/releases/tag/1.3.0) - 2025-05-06
 
