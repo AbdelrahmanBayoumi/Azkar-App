@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`Azkar/` is the Java 8/JavaFX Maven module; run commands there. Java lives in `src/main/java/com/bayoumi/`; `Launcher.java` is the entry point. Existing packages separate controllers, models, services, storage, and utilities. Resources hold FXML, CSS, images, fonts, language bundles, and `V<number>__description.sql` Flyway migrations. `jarFiles/` holds runtime assets; root `installer/` and `production.install4j` define installers.
+`Azkar/` is the Java 8/JavaFX Maven module; run commands there. Java lives in `src/main/java/com/bayoumi/`; `Launcher.java` is the entry point. Existing packages separate controllers, models, services, storage, and utilities. Resources hold FXML, CSS, images, fonts, language bundles, and `V<number>__description.sql` Flyway migrations. `jarFiles/` holds runtime assets (including `locations.db`, sourced from the sibling `LocationsDB` repository); root `installer/` and `production.install4j` define installers.
 
 ## Build, Test, and Development Commands
 
