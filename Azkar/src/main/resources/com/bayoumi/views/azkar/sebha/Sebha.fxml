@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.jfoenix.controls.JFXButton?>
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
+<?import java.lang.String?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.Cursor?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.effect.DropShadow?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Text?>
+<?import javafx.scene.text.TextFlow?>
+
+<VBox fx:id="root" prefHeight="620.0" prefWidth="860.0" styleClass="root" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.azkar.sebha.SebhaController">
+    <HBox alignment="CENTER" spacing="16.0" style="-fx-background-color: -fx-secondary-bg;">
+        <padding>
+            <Insets bottom="12.0" left="20.0" right="20.0" top="12.0" />
+        </padding>
+        <effect>
+            <DropShadow />
+        </effect>
+        <FontAwesomeIconView glyphName="DOT_CIRCLE_ALT" size="28" style="-fx-fill: -fx-light-text;" />
+        <Label fx:id="titleLabel" style="-fx-text-fill: -fx-light-text;" text="السِبحة" HBox.hgrow="ALWAYS">
+            <styleClass>
+                <String fx:value="font-text-bold" />
+                <String fx:value="_24" />
+            </styleClass>
+        </Label>
+        <HBox alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS">
+            <JFXButton fx:id="addButton" focusTraversable="false" graphicTextGap="8.0" onAction="#onAddClicked" text="إضافة ذكر">
+                <graphic>
+                    <FontAwesomeIconView glyphName="PLUS" size="18" />
+                </graphic>
+                <styleClass>
+                    <String fx:value="primary-button" />
+                    <String fx:value="font-text-bold" />
+                    <String fx:value="_16" />
+                </styleClass>
+                <padding>
+                    <Insets bottom="8.0" left="14.0" right="14.0" top="8.0" />
+                </padding>
+            </JFXButton>
+        </HBox>
+    </HBox>
+    <HBox spacing="20.0" VBox.vgrow="ALWAYS">
+        <padding>
+            <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+        </padding>
+        <VBox prefWidth="290.0" spacing="10.0" style="-fx-background-radius: 20;" styleClass="white-box">
+            <padding>
+                <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+            </padding>
+            <ListView fx:id="sebhaListView" focusTraversable="false" styleClass="sebha-list" VBox.vgrow="ALWAYS" />
+        </VBox>
+        <VBox alignment="CENTER" spacing="22.0" styleClass="white-box" HBox.hgrow="ALWAYS">
+            <padding>
+                <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+            </padding>
+            <VBox alignment="CENTER" onMouseClicked="#onIncrementClicked" spacing="18.0" VBox.vgrow="ALWAYS">
+                <cursor>
+                    <Cursor fx:constant="HAND" />
+                </cursor>
+                <Label fx:id="statusBadgeLabel" style="-fx-background-color: -fx-primary; -fx-text-fill: -fx-primary-button-text; -fx-background-radius: 14; -fx-padding: 4 14 4 14;" text="اكتمل" visible="false">
+                    <styleClass>
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_15" />
+                    </styleClass>
+                </Label>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent;" styleClass="root" VBox.vgrow="ALWAYS">
+                    <content>
+                        <TextFlow textAlignment="CENTER">
+                            <Text fx:id="activeZekrText" strokeType="OUTSIDE" strokeWidth="0.0" style="-fx-font-size: 28;" styleClass="zekr-text" text="سبحان الله" />
+                        </TextFlow>
+                    </content>
+                </ScrollPane>
+                <Label fx:id="counterLabel" text="0 / 33">
+                    <styleClass>
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_25" />
+                    </styleClass>
+                </Label>
+                <ProgressBar fx:id="progressBar" maxWidth="380.0" prefWidth="360.0" progress="0.0" styleClass="zekr-progress" />
+                <Label fx:id="targetHintLabel" style="-fx-opacity: 0.7;" text="اضغط هنا أو على مسافة للعد">
+                    <styleClass>
+                        <String fx:value="font-text-medium" />
+                        <String fx:value="_15" />
+                    </styleClass>
+                </Label>
+            </VBox>
+            <HBox alignment="CENTER" spacing="16.0">
+                <JFXButton fx:id="resetCurrentButton" focusTraversable="false" graphicTextGap="8.0" onAction="#onResetCurrentClicked" text="إعادة تعيين">
+                    <graphic>
+                        <FontAwesomeIconView glyphName="ROTATE_LEFT" size="18" />
+                    </graphic>
+                    <styleClass>
+                        <String fx:value="gray-button" />
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_15" />
+                    </styleClass>
+                    <padding>
+                        <Insets bottom="8.0" left="16.0" right="16.0" top="8.0" />
+                    </padding>
+                </JFXButton>
+                <JFXButton fx:id="resetAllButton" focusTraversable="false" graphicTextGap="8.0" onAction="#onResetAllClicked" text="تصفير الكل">
+                    <graphic>
+                        <FontAwesomeIconView glyphName="REFRESH" size="18" />
+                    </graphic>
+                    <styleClass>
+                        <String fx:value="close-button" />
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_15" />
+                    </styleClass>
+                    <padding>
+                        <Insets bottom="8.0" left="16.0" right="16.0" top="8.0" />
+                    </padding>
+                </JFXButton>
+            </HBox>
+        </VBox>
+    </HBox>
+</VBox>
