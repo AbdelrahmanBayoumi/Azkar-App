@@ -2,32 +2,57 @@ package com.bayoumi.controllers.azkar.absolute;
 
 import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.settings.LanguageBundle;
+import com.bayoumi.models.settings.Settings;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.DuplicatePolicy;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.ImportSummary;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.ParseResult;
+import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.gui.BuilderUI;
+import com.bayoumi.util.gui.HelperMethods;
 import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.JFXButton;
 import com.jfoenix.controls.JFXTextField;
 import com.jfoenix.controls.JFXTreeTableView;
 import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.cell.TreeItemPropertyValueFactory;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
 
+import java.io.File;
 import java.net.URL;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 public class AbsoluteAzkarController implements Initializable {
+    private final BooleanProperty ioInProgress = new SimpleBooleanProperty(false);
+    private ResourceBundle bundle;
     @FXML
     private VBox root;
     @FXML
     private Label absoluteAzkar;
     @FXML
-    private JFXButton returnToDefaultBTN, addButton;
+    private JFXButton returnToDefaultBTN, importBTN, exportBTN, addButton;
     @FXML
     private JFXTextField newZekr;
     @FXML
@@ -40,7 +65,10 @@ public class AbsoluteAzkarController implements Initializable {
     private TreeTableColumn<AbsoluteZekr, TableViewButton> deleteCol;
 
     public void updateBundle(ResourceBundle bundle) {
+        this.bundle = bundle;
         returnToDefaultBTN.setText(Utility.toUTF(bundle.getString("retrieveDefaultAzkar")));
+        importBTN.setText(Utility.toUTF(bundle.getString("azkarIO.import")));
+        exportBTN.setText(Utility.toUTF(bundle.getString("azkarIO.export")));
         addButton.setText(Utility.toUTF(bundle.getString("add")));
         absoluteAzkar.setText(Utility.toUTF(bundle.getString("absoluteAzkar")));
         newZekr.setPromptText(Utility.toUTF(bundle.getString("zekr")));
@@ -56,8 +84,19 @@ public class AbsoluteAzkarController implements Initializable {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
         tableConfiguration();
         AbsoluteZekr.fetchData();
-        returnToDefaultBTN.setOnMouseEntered(event -> returnToDefaultBTN.setContentDisplay(ContentDisplay.LEFT));
-        returnToDefaultBTN.setOnMouseExited(event -> returnToDefaultBTN.setContentDisplay(ContentDisplay.GRAPHIC_ONLY));
+        setupExpandOnHover(returnToDefaultBTN);
+        setupExpandOnHover(importBTN);
+        setupExpandOnHover(exportBTN);
+        exportBTN.disableProperty().bind(Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList).or(ioInProgress));
+        importBTN.disableProperty().bind(ioInProgress);
+        returnToDefaultBTN.disableProperty().bind(ioInProgress);
+        addButton.disableProperty().bind(ioInProgress);
+        azkarTable.disableProperty().bind(ioInProgress);
+    }
+
+    private void setupExpandOnHover(JFXButton button) {
+        button.setOnMouseEntered(event -> button.setContentDisplay(ContentDisplay.LEFT));
+        button.setOnMouseExited(event -> button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY));
     }
 
     private void tableConfiguration() {
@@ -82,5 +121,149 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private void returnToDefault() {
         AbsoluteZekr.returnDefault();
+    }
+
+    @FXML
+    private void importAzkar() {
+        FileChooser fileChooser = createAzkarFileChooser(Utility.toUTF(bundle.getString("azkarIO.importTitle")));
+        File selectedFile = fileChooser.showOpenDialog(root.getScene().getWindow());
+        if (selectedFile == null) {
+            return;
+        }
+        DuplicatePolicy policy = promptDuplicatePolicy();
+        if (policy == null) {
+            return;
+        }
+        ioInProgress.set(true);
+        new Thread(() -> runImportTask(selectedFile, policy)).start();
+    }
+
+    @FXML
+    private void exportAzkar() {
+        FileChooser fileChooser = createAzkarFileChooser(Utility.toUTF(bundle.getString("azkarIO.exportTitle")));
+        fileChooser.setInitialFileName("azkar.csv");
+        File targetFile = fileChooser.showSaveDialog(root.getScene().getWindow());
+        if (targetFile == null) {
+            return;
+        }
+        File resolvedTarget = ensureExportExtension(targetFile, fileChooser.getSelectedExtensionFilter());
+        if (!resolvedTarget.equals(targetFile) && resolvedTarget.exists()) {
+            String overwritePrompt = String.format(
+                    Utility.toUTF(bundle.getString("azkarIO.overwriteConfirm")),
+                    resolvedTarget.getName()
+            );
+            if (!BuilderUI.showConfirmAlert(true, overwritePrompt)) {
+                return;
+            }
+        }
+        List<String> azkarSnapshot = AbsoluteZekr.absoluteZekrObservableList.stream()
+                .map(AbsoluteZekr::getText)
+                .collect(Collectors.toList());
+        ioInProgress.set(true);
+        new Thread(() -> runExportTask(azkarSnapshot, resolvedTarget)).start();
+    }
+
+    private DuplicatePolicy promptDuplicatePolicy() {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(Utility.toUTF(bundle.getString("azkarIO.duplicateModeTitle")));
+        alert.setHeaderText(null);
+        alert.setContentText(Utility.toUTF(bundle.getString("azkarIO.duplicateModePrompt")));
+        alert.getDialogPane().getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+        alert.getDialogPane().setNodeOrientation(NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir"))));
+        if (alert.getDialogPane().getScene() != null && alert.getDialogPane().getScene().getWindow() instanceof Stage) {
+            HelperMethods.SetIcon((Stage) alert.getDialogPane().getScene().getWindow());
+        }
+
+        ButtonType skipBtn = new ButtonType(Utility.toUTF(bundle.getString("azkarIO.modeSkip")));
+        ButtonType replaceBtn = new ButtonType(Utility.toUTF(bundle.getString("azkarIO.modeReplace")));
+        ButtonType importAllBtn = new ButtonType(Utility.toUTF(bundle.getString("azkarIO.modeImportAsNew")));
+        ButtonType cancelBtn = new ButtonType(Utility.toUTF(bundle.getString("azkarIO.modeCancel")), ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(skipBtn, replaceBtn, importAllBtn, cancelBtn);
+
+        Optional<ButtonType> result = alert.showAndWait();
+        if (!result.isPresent() || result.get() == cancelBtn) {
+            return null;
+        }
+        if (result.get() == replaceBtn) {
+            return DuplicatePolicy.REPLACE;
+        }
+        if (result.get() == importAllBtn) {
+            return DuplicatePolicy.IMPORT_AS_NEW;
+        }
+        return DuplicatePolicy.SKIP;
+    }
+
+    private File ensureExportExtension(File file, FileChooser.ExtensionFilter selectedFilter) {
+        String lowerName = file.getName().toLowerCase(Locale.ROOT);
+        if (lowerName.endsWith(".csv") || lowerName.endsWith(".txt")) {
+            return file;
+        }
+        String extension = selectedFilter != null && selectedFilter.getExtensions().contains("*.txt")
+                ? ".txt"
+                : ".csv";
+        return new File(file.getParentFile(), file.getName() + extension);
+    }
+
+    private FileChooser createAzkarFileChooser(String title) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle(title);
+        fileChooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("CSV (*.csv)", "*.csv"),
+                new FileChooser.ExtensionFilter("Text (*.txt)", "*.txt")
+        );
+        return fileChooser;
+    }
+
+    private void runImportTask(File selectedFile, DuplicatePolicy policy) {
+        try {
+            ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(selectedFile);
+            if (parsed.getEntries().isEmpty() && parsed.getInvalidRowsCount() == 0) {
+                showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.emptyFile")));
+                return;
+            }
+            ImportSummary summary = AbsoluteAzkarIO.importIntoDatabase(
+                    DatabaseManager.getInstance().con,
+                    parsed.getEntries(),
+                    policy
+            );
+            StringBuilder message = new StringBuilder(String.format(
+                    Utility.toUTF(bundle.getString("azkarIO.importSuccess")),
+                    summary.getAddedCount(),
+                    summary.getSkippedDuplicatesCount()
+            ));
+            if (parsed.getInvalidRowsCount() > 0) {
+                message.append("\n").append(String.format(
+                        Utility.toUTF(bundle.getString("azkarIO.invalidRowsNote")),
+                        parsed.getInvalidRowsCount()
+                ));
+            }
+            String finalMessage = message.toString();
+            Platform.runLater(() -> {
+                AbsoluteZekr.fetchData();
+                BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, finalMessage, bundle);
+            });
+        } catch (Exception ex) {
+            Logger.error(null, ex, getClass().getName() + ".runImportTask()");
+            showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.importError")));
+        } finally {
+            Platform.runLater(() -> ioInProgress.set(false));
+        }
+    }
+
+    private void runExportTask(List<String> azkarSnapshot, File targetFile) {
+        try {
+            int exportedCount = AbsoluteAzkarIO.exportAzkar(azkarSnapshot, targetFile);
+            String message = String.format(Utility.toUTF(bundle.getString("azkarIO.exportSuccess")), exportedCount);
+            showAlertLater(Alert.AlertType.INFORMATION, message);
+        } catch (Exception ex) {
+            Logger.error(null, ex, getClass().getName() + ".runExportTask()");
+            showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.exportError")));
+        } finally {
+            Platform.runLater(() -> ioInProgress.set(false));
+        }
+    }
+
+    private void showAlertLater(Alert.AlertType alertType, String message) {
+        Platform.runLater(() -> BuilderUI.showOkAlert(alertType, message, bundle));
     }
 }

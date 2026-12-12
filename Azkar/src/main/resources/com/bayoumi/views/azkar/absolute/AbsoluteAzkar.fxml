@@ -40,6 +40,26 @@
             <String fx:value="_18" />
          </styleClass>
       </JFXButton>
+      <JFXButton fx:id="importBTN" contentDisplay="GRAPHIC_ONLY" focusTraversable="false" graphicTextGap="10.0" onAction="#importAzkar" text="استيراد">
+         <graphic>
+            <FontAwesomeIconView glyphName="UPLOAD" size="25" />
+         </graphic>
+         <styleClass>
+            <String fx:value="gray-button" />
+            <String fx:value="font-text-bold" />
+            <String fx:value="_18" />
+         </styleClass>
+      </JFXButton>
+      <JFXButton fx:id="exportBTN" contentDisplay="GRAPHIC_ONLY" focusTraversable="false" graphicTextGap="10.0" onAction="#exportAzkar" text="تصدير">
+         <graphic>
+            <FontAwesomeIconView glyphName="DOWNLOAD" size="25" />
+         </graphic>
+         <styleClass>
+            <String fx:value="gray-button" />
+            <String fx:value="font-text-bold" />
+            <String fx:value="_18" />
+         </styleClass>
+      </JFXButton>
       <JFXButton fx:id="returnToDefaultBTN" contentDisplay="GRAPHIC_ONLY" focusTraversable="false" graphicTextGap="10.0" onAction="#returnToDefault" text="إسترجاع الأذكار الإفتراضية">
          <graphic>
             <FontAwesomeIconView glyphName="REPEAT" size="25" />
