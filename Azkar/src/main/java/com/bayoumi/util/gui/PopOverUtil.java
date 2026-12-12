@@ -22,7 +22,10 @@ public class PopOverUtil {
         label.setMaxHeight(Double.MAX_VALUE);
         final PopOver popOver = new PopOver(label);
         popOver.setCloseButtonEnabled(true);
-        node.setOnMouseEntered(mouseEvent -> popOver.show(node));
+        node.setOnMouseEntered(mouseEvent -> {
+            label.setNodeOrientation(node.getEffectiveNodeOrientation());
+            popOver.show(node);
+        });
         node.setOnMouseExited(mouseEvent -> popOver.hide());
     }
 }
