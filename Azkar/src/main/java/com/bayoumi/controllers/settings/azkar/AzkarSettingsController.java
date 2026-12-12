@@ -378,13 +378,13 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
                 Utility.toUTF(bundle.getString("notificationPositionPreviewText")),
                 previewRandom
         );
-        Platform.runLater(() -> Notification.create(
+        Notification.create(
                 new NotificationContent(previewText, null),
                 3,
                 selectedPosition,
                 null,
                 new NotificationAudio("بدون صوت", 0)
-        ));
+        );
     }
 
     @FXML
