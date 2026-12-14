@@ -13,6 +13,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.Event;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ResourceBundle;
@@ -37,11 +39,14 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         try {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")))) {
-                DatabaseManager databaseManager = DatabaseManager.getInstance();
-                // delete all current values
-                databaseManager.con.prepareStatement("DELETE FROM absolute_zekr;").executeUpdate();
-                // reset default values
-                databaseManager.con.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;").execute();
+                Connection connection = DatabaseManager.getInstance().con;
+                synchronized (connection) {
+                    try (PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM absolute_zekr;");
+                         PreparedStatement insertStmt = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                        deleteStmt.executeUpdate();
+                        insertStmt.execute();
+                    }
+                }
                 fetchData();
             }
         } catch (Exception ex) {
@@ -52,9 +57,14 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
     public static boolean fetchData() {
         absoluteZekrObservableList.clear();
         try {
-            ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM absolute_zekr").executeQuery();
-            while (res.next()) {
-                absoluteZekrObservableList.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
+            Connection connection = DatabaseManager.getInstance().con;
+            synchronized (connection) {
+                try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM absolute_zekr");
+                     ResultSet res = statement.executeQuery()) {
+                    while (res.next()) {
+                        absoluteZekrObservableList.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
+                    }
+                }
             }
             return true;
         } catch (Exception ex) {
@@ -68,10 +78,14 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             String newValue = BuilderUI.showEditTextField(Utility.toUTF(bundle.getString("zekr")), this.text);
             if (!newValue.isEmpty()) {
-                DatabaseManager databaseManager = DatabaseManager.getInstance();
-                databaseManager.stat = databaseManager.con.prepareStatement("UPDATE absolute_zekr set text = ? WHERE id =" + this.id);
-                databaseManager.stat.setString(1, newValue);
-                databaseManager.stat.executeUpdate();
+                Connection connection = DatabaseManager.getInstance().con;
+                synchronized (connection) {
+                    try (PreparedStatement statement = connection.prepareStatement("UPDATE absolute_zekr set text = ? WHERE id = ?")) {
+                        statement.setString(1, newValue);
+                        statement.setInt(2, this.id);
+                        statement.executeUpdate();
+                    }
+                }
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -84,9 +98,13 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("delete")) + " " +
                     Utility.toUTF(bundle.getString("zekr")) + " " + Utility.toUTF(bundle.getString("questionMark")))) {
-                DatabaseManager.getInstance().con
-                        .prepareStatement("DELETE FROM absolute_zekr WHERE id =" + this.id)
-                        .executeUpdate();
+                Connection connection = DatabaseManager.getInstance().con;
+                synchronized (connection) {
+                    try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE id = ?")) {
+                        statement.setInt(1, this.id);
+                        statement.executeUpdate();
+                    }
+                }
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -96,10 +114,13 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
 
     public void insert() {
         try {
-            DatabaseManager databaseManager = DatabaseManager.getInstance();
-            databaseManager.stat = databaseManager.con.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)");
-            databaseManager.stat.setString(1, this.text);
-            databaseManager.stat.execute();
+            Connection connection = DatabaseManager.getInstance().con;
+            synchronized (connection) {
+                try (PreparedStatement statement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
+                    statement.setString(1, this.text);
+                    statement.execute();
+                }
+            }
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".insert(text: " + this.text + ")");
         }
