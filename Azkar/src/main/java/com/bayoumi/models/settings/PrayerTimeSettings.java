@@ -22,6 +22,7 @@ public class PrayerTimeSettings extends Observable {
     private double longitude;
     private String adhanAudio;
     private boolean isManualLocationSelected;
+    private boolean isCustomCoordinates;
     private int fajrAdjustment;
     private int sunriseAdjustment;
     private int dhuhrAdjustment;
@@ -45,6 +46,7 @@ public class PrayerTimeSettings extends Observable {
         this.longitude = Preferences.getInstance().getDouble(PreferencesType.LONGITUDE);
         this.adhanAudio = Preferences.getInstance().get(PreferencesType.ADHAN_AUDIO);
         this.isManualLocationSelected = Preferences.getInstance().getBoolean(PreferencesType.IS_MANUAL_LOCATION_SELECTED);
+        this.isCustomCoordinates = Preferences.getInstance().getBoolean(PreferencesType.IS_CUSTOM_COORDINATES);
         this.fajrAdjustment = Preferences.getInstance().getInt(PreferencesType.FAJR_ADJUSTMENT);
         this.sunriseAdjustment = Preferences.getInstance().getInt(PreferencesType.SUNRISE_ADJUSTMENT);
         this.dhuhrAdjustment = Preferences.getInstance().getInt(PreferencesType.DHUHR_ADJUSTMENT);
@@ -172,6 +174,15 @@ public class PrayerTimeSettings extends Observable {
         isManualLocationSelected = manualLocationSelected;
         // 2. save value to DB
         Preferences.getInstance().set(PreferencesType.IS_MANUAL_LOCATION_SELECTED, manualLocationSelected + "");
+    }
+
+    public boolean isCustomCoordinates() {
+        return isCustomCoordinates;
+    }
+
+    public void setCustomCoordinates(boolean customCoordinates) {
+        this.isCustomCoordinates = customCoordinates;
+        Preferences.getInstance().set(PreferencesType.IS_CUSTOM_COORDINATES, String.valueOf(customCoordinates));
     }
 
     public int getFajrAdjustment() {
