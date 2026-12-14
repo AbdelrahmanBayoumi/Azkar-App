@@ -172,6 +172,36 @@
                         <Insets bottom="10.0" left="20.0" right="20.0" top="10.0" />
                      </padding>
                   </VBox>
+                  <VBox alignment="CENTER" spacing="15.0" style="-fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.1), 10, 0, 0, 0); -fx-background-color: -fx-secondary-text; -fx-background-radius: 20;">
+                     <children>
+                        <Label fx:id="timeOffsetPreviewLabel" text="00:00:00">
+                           <styleClass>
+                              <String fx:value="_17" />
+                              <String fx:value="font-text-bold" />
+                           </styleClass>
+                        </Label>
+                        <HBox alignment="CENTER_LEFT" spacing="20.0">
+                           <children>
+                              <Label fx:id="adjustingTimeText" text="تعديل الساعة يدويًا (بالدقائق)" textAlignment="CENTER" wrapText="true">
+                                 <styleClass>
+                                    <String fx:value="_18" />
+                                    <String fx:value="font-text-bold" />
+                                 </styleClass>
+                              </Label>
+                              <Spinner fx:id="timeOffsetSpinner" focusTraversable="false" prefWidth="90.0" />
+                           </children>
+                        </HBox>
+                        <Label fx:id="adjustingTimeNote" maxWidth="1.7976931348623157E308" text="يُستخدم لضبط وقت التطبيق عند اختلاف ساعة الجهاز عن الوقت الفعلي." wrapText="true">
+                           <styleClass>
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_13" />
+                           </styleClass>
+                        </Label>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="20.0" right="20.0" top="10.0" />
+                     </padding>
+                  </VBox>
                   <VBox spacing="20.0" style="-fx-background-radius: 20; -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.1), 10, 0, 0, 0);" styleClass="white-box">
                      <children>
                         <HBox alignment="CENTER_RIGHT" spacing="10.0">

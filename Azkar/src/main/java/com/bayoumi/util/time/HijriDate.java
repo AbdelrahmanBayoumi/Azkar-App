@@ -49,6 +49,7 @@ public class HijriDate {
 
     public HijriDate(int dayOffset) {
         UmmalquraCalendar tempCal = new UmmalquraCalendar();
+        tempCal.setTime(Utilities.getCurrentDate());
         this.calendar = getCalenderAfterOffset(tempCal, dayOffset);
         this.year = calendar.get(Calendar.YEAR);
         this.month = calendar.get(Calendar.MONTH);
