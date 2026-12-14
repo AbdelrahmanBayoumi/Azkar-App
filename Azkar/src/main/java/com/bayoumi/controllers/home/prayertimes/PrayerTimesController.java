@@ -10,17 +10,24 @@ import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.gui.BuilderUI;
+import com.bayoumi.util.gui.HelperMethods;
+import com.bayoumi.util.gui.PopOverUtil;
+import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.prayertimes.PrayerTimesUtil;
 import com.bayoumi.util.time.Utilities;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 
 import java.net.URL;
 import java.text.SimpleDateFormat;
@@ -47,7 +54,7 @@ public class PrayerTimesController implements Initializable {
     @FXML
     private VBox sunnahBox, loadingBox;
     @FXML
-    private HBox fajrBox, sunriseBox, dhuhrBox, asrBox, maghribBox, ishaBox, currentPrayerBox;
+    private HBox fajrBox, sunriseBox, dhuhrBox, asrBox, maghribBox, ishaBox, currentPrayerBox, exportCalendarButton;
     @FXML
     private Label fajrText, sunriseText, dhuhrText, asrText, maghribText, ishaText, lastThirdOfTheNightTimeText, middleOfTheNightTimeText, nightTimings;
     @FXML
@@ -115,6 +122,7 @@ public class PrayerTimesController implements Initializable {
         nightTimings.setText(Utility.toUTF(bundle.getString("nightTimings")));
         lastThirdOfTheNightTimeText.setText(Utility.toUTF(bundle.getString("lastThirdOfTheNightTime")));
         middleOfTheNightTimeText.setText(Utility.toUTF(bundle.getString("middleOfTheNightTime")));
+        PopOverUtil.init(exportCalendarButton, Utility.toUTF(bundle.getString("prayerTimesExport.tooltip")));
     }
 
     public void setData(PrayerTimes prayerTimesToday) {
@@ -229,6 +237,20 @@ public class PrayerTimesController implements Initializable {
                 dhuhrText.setText(Utility.toUTF(bundle.getString("dhuhr")));
             }
         });
+    }
+
+    @FXML
+    private void exportPrayerTimes() {
+        try {
+            FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.ExportPrayerTimes.toString()));
+            Scene scene = new Scene(fxmlLoader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("prayerTimesExport.title")));
+            HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
+            stage.showAndWait();
+        } catch (Exception e) {
+            Logger.error(null, e, getClass().getName() + ".exportPrayerTimes()");
+        }
     }
 
     @FXML

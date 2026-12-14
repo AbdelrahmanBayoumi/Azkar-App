@@ -169,19 +169,34 @@
                         </Label>
                      </children>
                   </HBox>
-                  <HBox onMouseClicked="#reload" style="-fx-background-radius: 20;" styleClass="frequency-btn">
+                  <HBox alignment="CENTER_RIGHT" spacing="4.0">
                      <children>
-                        <FontAwesomeIconView glyphName="REPEAT" size="25" />
+                        <HBox fx:id="exportCalendarButton" onMouseClicked="#exportPrayerTimes" style="-fx-background-radius: 20;" styleClass="frequency-btn">
+                           <children>
+                              <FontAwesomeIconView glyphName="CALENDAR_PLUS_ALT" size="24" />
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" left="14.0" right="14.0" top="10.0" />
+                           </padding>
+                           <cursor>
+                              <Cursor fx:constant="HAND" />
+                           </cursor>
+                        </HBox>
+                        <HBox onMouseClicked="#reload" style="-fx-background-radius: 20;" styleClass="frequency-btn">
+                           <children>
+                              <FontAwesomeIconView glyphName="REPEAT" size="25" />
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
+                           </padding>
+                           <cursor>
+                              <Cursor fx:constant="HAND" />
+                           </cursor>
+                        </HBox>
                      </children>
-                     <padding>
-                        <Insets bottom="10.0" left="15.0" right="15.0" top="10.0" />
-                     </padding>
                      <HBox.margin>
                         <Insets bottom="-10.0" />
                      </HBox.margin>
-                     <cursor>
-                        <Cursor fx:constant="HAND" />
-                     </cursor>
                   </HBox>
                </children>
                <padding>

@@ -6,6 +6,7 @@ public enum Locations {
     NotificationContent("/com/bayoumi/views/notification/NotificationContent.fxml"),
     AbsoluteAzkar("/com/bayoumi/views/azkar/absolute/AbsoluteAzkar.fxml"),
     PrayerTimes("/com/bayoumi/views/home/prayertimes/PrayerTimes.fxml"),
+    ExportPrayerTimes("/com/bayoumi/views/home/prayertimes/ExportPrayerTimes.fxml"),
     AzkarPeriods("/com/bayoumi/views/home/periods/AzkarPeriods.fxml"),
     TimedAzkar_Settings("/com/bayoumi/views/azkar/timed/Settings.fxml"),
     Zekr_Description("/com/bayoumi/views/azkar/timed/ZekrDescription.fxml"),
