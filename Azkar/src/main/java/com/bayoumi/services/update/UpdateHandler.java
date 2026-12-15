@@ -14,6 +14,8 @@ import com.install4j.api.update.UpdateDescriptorEntry;
 import javafx.application.Platform;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
@@ -144,22 +146,28 @@ public class UpdateHandler {
             Logger.info("Nothing to install. No valid update available.");
             return;
         }
+        Path downloadDir = null;
         try {
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "New update found");
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "Current Version: " + Constants.VERSION);
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "New Version: " + UpdateHandler.getInstance().getUpdateInfo());
             Logger.info(UpdateHandler.class.getName() + "Launching updater on local desktop.");
 
+            downloadDir = Files.createTempDirectory("azkar-update-");
             ApplicationLauncher.launchApplication(UPDATE_APPLICATION_ID,
                     new String[]{
                             "-q",
                             "-splash", "Installing",
-                            "-VupdaterDownloadLocation=" + System.getProperty("java.io.tmpdir"),
-                            "-VupdaterLaunchSelection=0"
+                            "-VupdaterDownloadLocation=" + downloadDir.toAbsolutePath()
                     },
                     false, new ApplicationLauncher.Callback() {
                         public void exited(int exitValue) {
-                            Logger.info("Launcher exited.");
+                            Logger.info("Launcher exited with code: " + exitValue);
+                            if (exitValue != 0) {
+                                Logger.error("Updater exited with non-zero code: " + exitValue,
+                                        new IllegalStateException("Updater exited with code " + exitValue),
+                                        UpdateHandler.class.getName() + ".install()");
+                            }
                         }
 
                         public void prepareShutdown() {
@@ -168,7 +176,14 @@ public class UpdateHandler {
                     }
             );
         } catch (IOException ex) {
-            Logger.info("Error while updating: " + ex.getMessage());
+            if (downloadDir != null) {
+                try {
+                    Files.deleteIfExists(downloadDir);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup of empty temp directory on launch failure
+                }
+            }
+            Logger.error("Error while launching updater", ex, UpdateHandler.class.getName() + ".install()");
         }
     }
 
