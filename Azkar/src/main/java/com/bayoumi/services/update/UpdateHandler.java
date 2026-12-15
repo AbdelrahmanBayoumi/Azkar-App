@@ -150,7 +150,14 @@ public class UpdateHandler {
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "New Version: " + UpdateHandler.getInstance().getUpdateInfo());
             Logger.info(UpdateHandler.class.getName() + "Launching updater on local desktop.");
 
-            ApplicationLauncher.launchApplication(UPDATE_APPLICATION_ID, null, false, new ApplicationLauncher.Callback() {
+            ApplicationLauncher.launchApplication(UPDATE_APPLICATION_ID,
+                    new String[]{
+                            "-q",
+                            "-splash", "Installing",
+                            "-VupdaterDownloadLocation=" + System.getProperty("java.io.tmpdir"),
+                            "-VupdaterLaunchSelection=0"
+                    },
+                    false, new ApplicationLauncher.Callback() {
                         public void exited(int exitValue) {
                             Logger.info("Launcher exited.");
                         }

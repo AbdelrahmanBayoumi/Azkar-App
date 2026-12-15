@@ -30,7 +30,7 @@
     </entries>
   </files>
   <launchers>
-    <launcher name="${compiler:APP_SHORT_NAME}" id="59" checkUpdater="true" updateExecutionMode="gui">
+    <launcher name="${compiler:APP_SHORT_NAME}" id="59">
       <executable name="${compiler:APP_FULL_NAME}" iconSet="true" iconFile="${compiler:ICON_ICO}" executableDir="." redirectStdout="true" executableMode="gui" singleInstance="true" checkConsoleParameter="true" dpiAware="false" />
       <java mainClass="${compiler:MAIN_CLASS_PATH}">
         <classPath>
@@ -318,7 +318,7 @@ return false;
                 <serializedBean>
                   <property name="launcherId" type="string">59</property>
                 </serializedBean>
-                <condition>context.getBooleanVariable("executeLauncherAction") &amp;&amp; (!context.isUnattended())</condition>
+                <condition>context.isUpdateInstallation() || (context.getBooleanVariable("executeLauncherAction") &amp;&amp; (!context.isUnattended()))</condition>
               </action>
             </actions>
             <formComponents>
@@ -760,7 +760,7 @@ context.goForward(1, true, true);
                       <property name="variableName" type="string">updaterDownloadFile</property>
                     </serializedBean>
                   </action>
-                  <action id="82" beanClass="com.install4j.runtime.beans.actions.net.DownloadFileAction" actionElevationType="elevated" failureStrategy="quit">
+                  <action id="82" beanClass="com.install4j.runtime.beans.actions.net.DownloadFileAction" actionElevationType="none" failureStrategy="quit">
                     <serializedBean>
                       <property name="targetFile">
                         <object class="java.io.File">
@@ -770,7 +770,7 @@ context.goForward(1, true, true);
                       <property name="url" type="string">${installer:updaterDownloadUrl}</property>
                     </serializedBean>
                   </action>
-                  <action id="83" beanClass="com.install4j.runtime.beans.actions.files.SetModeAction" actionElevationType="elevated">
+                  <action id="83" beanClass="com.install4j.runtime.beans.actions.files.SetModeAction" actionElevationType="none">
                     <serializedBean>
                       <property name="files" type="array" class="java.io.File" length="1">
                         <element index="0">
