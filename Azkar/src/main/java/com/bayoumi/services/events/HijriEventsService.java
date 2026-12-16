@@ -64,6 +64,15 @@ public class HijriEventsService {
         return upcomingEvents;
     }
 
+    public static String findEventKeyForHijriDate(int hijriMonthOneBased, int hijriDay) {
+        for (EventDefinition definition : ANNUAL_EVENTS) {
+            if (definition.hijriMonth == hijriMonthOneBased && definition.hijriDay == hijriDay) {
+                return definition.nameKey;
+            }
+        }
+        return null;
+    }
+
     private static HijriEvent resolveNextOccurrence(EventDefinition definition, int startHijriYear,
                                                     LocalDate todayGregorian, int hijriOffsetDays) {
         int hijriYear = startHijriYear - 1;

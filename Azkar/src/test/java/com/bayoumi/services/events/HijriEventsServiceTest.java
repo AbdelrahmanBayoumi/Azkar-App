@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class HijriEventsServiceTest {
@@ -110,5 +111,13 @@ public class HijriEventsServiceTest {
         assertTrue("Expected Hijri day & year in: " + hijriArabic,
                 hijriArabic.startsWith("01 ") && hijriArabic.endsWith(" 1447") && hijriArabic.contains("شوال"));
         assertEquals("20 March 2026", HijriEventsService.formatGregorianDate(event.getGregorianDate(), Locale.ENGLISH));
+    }
+
+    @Test
+    public void findEventKeyForHijriDate_returnsExpectedKeyOrNull() {
+        assertEquals("hijriEvent.ramadanStart", HijriEventsService.findEventKeyForHijriDate(9, 1));
+        assertEquals("hijriEvent.lastTenRamadan", HijriEventsService.findEventKeyForHijriDate(9, 21));
+        assertEquals("hijriEvent.arafahDay", HijriEventsService.findEventKeyForHijriDate(12, 9));
+        assertNull(HijriEventsService.findEventKeyForHijriDate(9, 15));
     }
 }
