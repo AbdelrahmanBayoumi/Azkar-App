@@ -73,7 +73,7 @@ public class HijriCalendarController implements Initializable {
         final String[] weekdays = HijriCalendarService.weekdayShortNames(locale);
         for (int col = 0; col < weekdays.length; col++) {
             final Label header = new Label(weekdays[col]);
-            header.getStyleClass().addAll("font-text-bold", "_14", "hijri-weekday-header");
+            header.getStyleClass().addAll("font-text-bold", "_13", "hijri-weekday-header");
             header.setAlignment(Pos.CENTER);
             header.setMaxWidth(Double.MAX_VALUE);
             weekdayHeaderGrid.add(header, col, 0);

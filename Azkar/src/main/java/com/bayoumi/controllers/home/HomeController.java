@@ -21,6 +21,7 @@ import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
+import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
@@ -41,7 +42,6 @@ import javafx.geometry.NodeOrientation;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -78,7 +78,7 @@ public class HomeController implements Initializable {
     @FXML
     private Button morningAzkarButton, nightAzkarButton, settingsButton;
     @FXML
-    private HBox mainContainer, remainingTimeBox;
+    private HBox mainContainer, remainingTimeBox, hijriDateBox;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -162,7 +162,7 @@ public class HomeController implements Initializable {
         morningAzkarButton.setText(Utility.toUTF(bundle.getString("morningAzkar")));
         nightAzkarButton.setText(Utility.toUTF(bundle.getString("nightAzkar")));
         settingsButton.setText(Utility.toUTF(bundle.getString("settings")));
-        hijriDate.setTooltip(new Tooltip(Utility.toUTF(bundle.getString("hijriCalendar.openTooltip"))));
+        PopOverUtil.init(hijriDateBox, Utility.toUTF(bundle.getString("hijriCalendar.openTooltip")));
     }
 
 

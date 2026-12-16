@@ -195,7 +195,8 @@ public class HijriCalendarService {
 
     public static String[] weekdayShortNames(String localeCode) {
         final Locale locale = new Locale(localeCode);
-        final SimpleDateFormat format = new SimpleDateFormat("EEE", locale);
+        final String pattern = "ar".equals(locale.getLanguage()) ? "EEEE" : "EEE";
+        final SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
         final GregorianCalendar cal = new GregorianCalendar(2026, Calendar.JANUARY, 3); // Saturday
         final String[] names = new String[DAYS_IN_WEEK];
         for (int i = 0; i < DAYS_IN_WEEK; i++) {

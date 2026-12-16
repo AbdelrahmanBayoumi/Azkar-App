@@ -745,3 +745,17 @@ ProgressIndicator .spinner {
 ._14 {
     -fx-font-size: 14;
 }
+
+.hijri-date-chip {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 4 10 4 10;
+}
+
+.hijri-date-chip:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.22);
+    -fx-border-color: rgba(255, 255, 255, 0.38);
+}
