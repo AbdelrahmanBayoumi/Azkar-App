@@ -6,6 +6,7 @@ import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.events.HijriEventsService;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.ScrollHandler;
+import com.bayoumi.util.time.Utilities;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
@@ -19,6 +20,7 @@ import javafx.scene.layout.VBox;
 
 import java.net.URL;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -48,8 +50,11 @@ public class HijriEventsController implements Initializable {
         subtitleLabel.setText(Utility.toUTF(bundle.getString("hijriEvents.subtitle")));
 
         eventsContainer.getChildren().clear();
+        LocalDate today = Utilities.getCurrentDate().toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
         List<HijriEvent> events = HijriEventsService.getUpcomingEvents(
-                LocalDate.now(),
+                today,
                 Settings.getInstance().getHijriOffset()
         );
         for (HijriEvent event : events) {

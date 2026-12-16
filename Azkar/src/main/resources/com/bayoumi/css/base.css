@@ -722,12 +722,10 @@ ProgressIndicator .spinner {
     -fx-padding: 4;
 }
 
-.hijri-day-friday,
 .hijri-day-event {
     -fx-background-color: -fx-third-light;
 }
 
-.hijri-day-friday .label,
 .hijri-day-event .label {
     -fx-text-fill: -fx-dark-text;
 }
