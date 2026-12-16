@@ -10,6 +10,7 @@ public enum Locations {
     TimedAzkar_Settings("/com/bayoumi/views/azkar/timed/Settings.fxml"),
     Zekr_Description("/com/bayoumi/views/azkar/timed/ZekrDescription.fxml"),
     TimedAzkar("/com/bayoumi/views/azkar/timed/TimedAzkar.fxml"),
+    Sebha("/com/bayoumi/views/azkar/sebha/Sebha.fxml"),
     Settings("/com/bayoumi/views/settings/Settings.fxml"),
     OtherSettings("/com/bayoumi/views/settings/other/OtherSettings.fxml"),
     PrayerTimeSettings("/com/bayoumi/views/settings/prayertimes/PrayerTimeSettings.fxml"),

@@ -709,3 +709,48 @@ ProgressIndicator .spinner {
 ._25 {
     -fx-font-size: 25;
 }
+
+/* ============ Alerts & Sebha List ============ */
+.dialog-pane {
+    -fx-background-color: -fx-bg;
+}
+
+.dialog-pane > .content.label {
+    -fx-text-fill: -fx-primary-text;
+}
+
+.sebha-list {
+    -fx-background-color: transparent;
+}
+
+.sebha-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 12;
+}
+
+.sebha-list .list-cell:filled:hover {
+    -fx-background-color: -fx-hover-table;
+}
+
+.sebha-list .list-cell:filled:selected,
+.sebha-list .list-cell:filled:selected:hover {
+    -fx-background-color: -fx-primary;
+}
+
+.sebha-item-name {
+    -fx-text-fill: -fx-primary-text;
+}
+
+.sebha-item-count {
+    -fx-text-fill: -fx-primary-text;
+    -fx-opacity: 0.75;
+}
+
+.sebha-list .list-cell:filled:selected .label {
+    -fx-text-fill: -fx-primary-button-text;
+    -fx-opacity: 1.0;
+}
+
+.sebha-list .list-cell:filled:selected .glyph-icon {
+    -fx-fill: -fx-primary-button-text;
+}
