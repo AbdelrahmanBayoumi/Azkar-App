@@ -19,7 +19,7 @@
         </effect>
         <HBox alignment="CENTER" spacing="12.0">
             <FontAwesomeIconView glyphName="CALENDAR" size="26" style="-fx-fill: -fx-light-text;" />
-            <Label fx:id="titleLabel" style="-fx-text-fill: -fx-light-text;" text="المناسبات الدينية">
+            <Label fx:id="titleLabel" style="-fx-text-fill: -fx-light-text;" text="المناسبات الإسلامية">
                 <styleClass>
                     <String fx:value="font-text-bold" />
                     <String fx:value="_24" />
