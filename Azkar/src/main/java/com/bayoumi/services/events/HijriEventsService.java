@@ -35,11 +35,8 @@ public class HijriEventsService {
     private static final List<EventDefinition> ANNUAL_EVENTS = Arrays.asList(
             new EventDefinition("hijriEvent.islamicNewYear", 1, 1),
             new EventDefinition("hijriEvent.ashura", 1, 10),
-            new EventDefinition("hijriEvent.mawlid", 3, 12),
-            new EventDefinition("hijriEvent.israMiraj", 7, 27),
-            new EventDefinition("hijriEvent.midShaban", 8, 15),
             new EventDefinition("hijriEvent.ramadanStart", 9, 1),
-            new EventDefinition("hijriEvent.laylatAlQadr", 9, 27),
+            new EventDefinition("hijriEvent.lastTenRamadan", 9, 21),
             new EventDefinition("hijriEvent.eidAlFitr", 10, 1),
             new EventDefinition("hijriEvent.arafahDay", 12, 9),
             new EventDefinition("hijriEvent.eidAlAdha", 12, 10)

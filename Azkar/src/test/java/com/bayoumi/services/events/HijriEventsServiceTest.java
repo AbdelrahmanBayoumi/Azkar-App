@@ -28,11 +28,11 @@ public class HijriEventsServiceTest {
     }
 
     @Test
-    public void returnsAllTenEventsSortedAscendingByDaysRemaining() {
+    public void returnsAllSevenEventsSortedAscendingByDaysRemaining() {
         LocalDate sampleToday = LocalDate.of(2026, 2, 10);
         List<HijriEvent> events = HijriEventsService.getUpcomingEvents(sampleToday, 0);
 
-        assertEquals(10, events.size());
+        assertEquals(7, events.size());
         for (int i = 1; i < events.size(); i++) {
             assertTrue(events.get(i - 1).getDaysRemaining() <= events.get(i).getDaysRemaining());
             assertTrue(events.get(i).getDaysRemaining() >= 0);

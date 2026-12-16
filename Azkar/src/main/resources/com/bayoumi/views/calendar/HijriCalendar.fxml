@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.jfoenix.controls.JFXButton?>
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
@@ -9,7 +10,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox fx:id="root" alignment="TOP_CENTER" prefHeight="520.0" prefWidth="580.0" spacing="14.0" styleClass="root" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.calendar.HijriCalendarController">
+<VBox fx:id="root" alignment="TOP_CENTER" prefHeight="565.0" prefWidth="580.0" spacing="14.0" styleClass="root" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.calendar.HijriCalendarController">
    <padding>
       <Insets bottom="18.0" left="20.0" right="20.0" top="18.0" />
    </padding>
@@ -76,5 +77,19 @@
             <ColumnConstraints halignment="CENTER" hgrow="ALWAYS" percentWidth="14.285" />
          </columnConstraints>
       </GridPane>
+      <HBox alignment="CENTER">
+         <children>
+            <JFXButton fx:id="upcomingEventsButton" graphicTextGap="8.0" minHeight="38.0" onAction="#openUpcomingEvents" prefHeight="38.0" text="المناسبات الإسلامية القادمة" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+               <graphic>
+                  <FontAwesomeIconView glyphName="CALENDAR" size="15" />
+               </graphic>
+               <styleClass>
+                  <String fx:value="secondary-button" />
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_14" />
+               </styleClass>
+            </JFXButton>
+         </children>
+      </HBox>
    </children>
 </VBox>
