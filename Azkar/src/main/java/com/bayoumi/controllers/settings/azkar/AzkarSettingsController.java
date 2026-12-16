@@ -38,9 +38,11 @@ import javafx.stage.Stage;
 
 import java.io.File;
 import java.net.URL;
+import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 public class AzkarSettingsController implements Initializable, SettingsInterface {
 
@@ -53,6 +55,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     private AudioPlayer audioPlayer;
     private double previousValue = 50;
     private boolean isMuted = false;
+    private boolean initializing = true;
+    private final Random previewRandom = new Random();
     @FXML
     private ScrollPane scrollPane;
     @FXML
@@ -206,6 +210,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         currentFrequency.getStyleClass().add("frequency-btn-selected");
 
         ScrollHandler.init(root, scrollPane, 3);
+        initializing = false;
     }
 
     @FXML
@@ -340,7 +345,46 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void selectPosition() {
-        notificationSettings.setPosition(posComboBox.getValue());
+        if (initializing) {
+            return;
+        }
+        Pos previousPosition = notificationSettings.getPosition();
+        Pos selectedPosition = posComboBox.getValue();
+        if (!hasPositionChanged(previousPosition, selectedPosition)) {
+            return;
+        }
+        notificationSettings.setPosition(selectedPosition);
+        showPositionPreview(selectedPosition);
+    }
+
+    static boolean hasPositionChanged(Pos previousPosition, Pos selectedPosition) {
+        return selectedPosition != null && !selectedPosition.equals(previousPosition);
+    }
+
+    static String selectPreviewText(List<String> azkarTexts, String fallbackText, Random random) {
+        if (azkarTexts != null && !azkarTexts.isEmpty()) {
+            return azkarTexts.get(random.nextInt(azkarTexts.size()));
+        }
+        return fallbackText;
+    }
+
+    private void showPositionPreview(Pos selectedPosition) {
+        List<String> texts = AbsoluteZekr.absoluteZekrObservableList.stream()
+                .map(AbsoluteZekr::getText)
+                .filter(text -> text != null && !text.trim().isEmpty())
+                .collect(Collectors.toList());
+        String previewText = selectPreviewText(
+                texts,
+                Utility.toUTF(bundle.getString("notificationPositionPreviewText")),
+                previewRandom
+        );
+        Notification.create(
+                new NotificationContent(previewText, null),
+                3,
+                selectedPosition,
+                null,
+                new NotificationAudio("بدون صوت", 0)
+        );
     }
 
     @FXML
