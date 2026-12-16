@@ -10,6 +10,7 @@ public enum PreferencesType implements KeyValueDefault {
     NOTIFICATION_BORDER_COLOR("notification_border_color", "#E9C46A"),
     NOTIFICATION_TEXT_COLOR("notification_text_color", "#000000"),
     NOTIFICATION_POS("notification_pos", "BOTTOM_LEFT"),
+    NOTIFICATION_SIZE("notification_size", "M"),
 
     // ======= Prayer Times Settings =======
     COUNTRY("country", "Egypt"),

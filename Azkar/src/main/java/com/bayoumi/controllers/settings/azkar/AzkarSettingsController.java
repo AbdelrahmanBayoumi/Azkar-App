@@ -60,6 +60,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private JFXComboBox<Pos> posComboBox;
     @FXML
+    private JFXComboBox<NotificationSize> sizeComboBox;
+    @FXML
     private JFXButton highFrequency, midFrequency, lowFrequency, rearFrequency;
     @FXML
     private Spinner<Integer> azkarPeriod, azkarPeriod_hour, morningAzkarTimeSpinner, nightAzkarTimeSpinner, azkarDuration;
@@ -100,6 +102,8 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
         posComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationLocation")));
+        sizeComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationSize")));
+        refreshSizeComboBoxLabels(bundle);
         azkarAlarmComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.alarmSound")));
         theSoundAndLocationOfTheAlertForAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.theSoundAndLocationOfTheAlertForAzkar")));
         morningAndNightAzkarTitle.setText(Utility.toUTF(bundle.getString("settings.azkar.morningAndNightAzkar")));
@@ -185,6 +189,9 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         } else {
             posComboBox.setConverter(NotificationSettings.posEnglishConverter());
         }
+        sizeComboBox.setItems(FXCollections.observableArrayList(NotificationSize.values()));
+        sizeComboBox.setValue(notificationSettings.getNotificationSize());
+        refreshSizeComboBoxLabels(bundle);
 
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
@@ -335,6 +342,25 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
             azkarSettings.notifyObservers();
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".saveToDB()");
+        }
+    }
+
+    private void refreshSizeComboBoxLabels(ResourceBundle activeBundle) {
+        boolean isRtl = "RIGHT_TO_LEFT".equals(Utility.toUTF(activeBundle.getString("dir")));
+        NotificationSize currentSelection = sizeComboBox.getValue();
+        sizeComboBox.setConverter(isRtl
+                ? NotificationSettings.sizeArabicConverter()
+                : NotificationSettings.sizeEnglishConverter());
+        if (currentSelection != null) {
+            sizeComboBox.setValue(null);
+            sizeComboBox.setValue(currentSelection);
+        }
+    }
+
+    @FXML
+    private void selectNotificationSize() {
+        if (notificationSettings != null) {
+            notificationSettings.setNotificationSize(sizeComboBox.getValue());
         }
     }
 

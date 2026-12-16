@@ -10,12 +10,42 @@ import java.util.Objects;
 
 public class NotificationSettings {
     private Pos position;
+    private NotificationSize notificationSize;
     private final NotificationColor notificationColor;
 
     protected NotificationSettings() {
         this.position = Pos.BOTTOM_RIGHT;
+        this.notificationSize = NotificationSize.M;
         this.notificationColor = new NotificationColor();
         loadSettings();
+    }
+
+    public static StringConverter<NotificationSize> sizeEnglishConverter() {
+        return new StringConverter<NotificationSize>() {
+            @Override
+            public String toString(NotificationSize object) {
+                return object == null ? "" : object.getEnglishLabel();
+            }
+
+            @Override
+            public NotificationSize fromString(String string) {
+                return null;
+            }
+        };
+    }
+
+    public static StringConverter<NotificationSize> sizeArabicConverter() {
+        return new StringConverter<NotificationSize>() {
+            @Override
+            public String toString(NotificationSize object) {
+                return object == null ? "" : object.getArabicLabel();
+            }
+
+            @Override
+            public NotificationSize fromString(String string) {
+                return null;
+            }
+        };
     }
 
     public static StringConverter<Pos> posEnglishConverter() {
@@ -79,6 +109,11 @@ public class NotificationSettings {
     private void loadSettings() {
         try {
             this.position = Pos.valueOf(Preferences.getInstance().get(PreferencesType.NOTIFICATION_POS, PreferencesType.NOTIFICATION_POS.getDefaultValue()));
+            String rawSize = Preferences.getInstance().get(
+                    PreferencesType.NOTIFICATION_SIZE,
+                    PreferencesType.NOTIFICATION_SIZE.getDefaultValue()
+            );
+            this.notificationSize = NotificationSize.fromPreference(rawSize);
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".loadSettings()");
         }
@@ -94,6 +129,18 @@ public class NotificationSettings {
         if (Objects.equals(this.position, position)) return;
         this.position = position;
         Preferences.getInstance().set(PreferencesType.NOTIFICATION_POS, this.position.toString());
+    }
+
+    public NotificationSize getNotificationSize() {
+        return notificationSize == null ? NotificationSize.M : notificationSize;
+    }
+
+    public void setNotificationSize(NotificationSize notificationSize) {
+        if (notificationSize == null || Objects.equals(this.notificationSize, notificationSize)) {
+            return;
+        }
+        this.notificationSize = notificationSize;
+        Preferences.getInstance().set(PreferencesType.NOTIFICATION_SIZE, this.notificationSize.name());
     }
 
     public String getBorderColor() {
