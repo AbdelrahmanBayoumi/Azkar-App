@@ -3,6 +3,7 @@ package com.bayoumi.controllers.azkar.absolute;
 import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.JFXButton;
 import com.jfoenix.controls.JFXTextField;
@@ -10,6 +11,7 @@ import com.jfoenix.controls.JFXTreeTableView;
 import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
@@ -43,6 +45,7 @@ public class AbsoluteAzkarController implements Initializable {
     public void updateBundle(ResourceBundle bundle) {
         returnToDefaultBTN.setText(Utility.toUTF(bundle.getString("retrieveDefaultAzkar")));
         deleteAllBTN.setText(Utility.toUTF(bundle.getString("deleteAllAzkar")));
+        PopOverUtil.init(deleteAllBTN, Utility.toUTF(bundle.getString("deleteAllAzkar")));
         addButton.setText(Utility.toUTF(bundle.getString("add")));
         absoluteAzkar.setText(Utility.toUTF(bundle.getString("absoluteAzkar")));
         newZekr.setPromptText(Utility.toUTF(bundle.getString("zekr")));
@@ -59,14 +62,35 @@ public class AbsoluteAzkarController implements Initializable {
         tableConfiguration();
         AbsoluteZekr.fetchData();
         setupExpandOnHover(returnToDefaultBTN);
-        setupExpandOnHover(deleteAllBTN);
-        deleteAllBTN.disableProperty().bind(
-                Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList)
-                        .or(AbsoluteZekr.deleteAllInProgressProperty())
-        );
+        bindControls();
+    }
+
+    private void bindControls() {
+        BooleanBinding deleteDisabled = Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList)
+                .or(AbsoluteZekr.deleteAllInProgressProperty());
+        deleteAllBTN.disableProperty().bind(deleteDisabled);
         returnToDefaultBTN.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
         addButton.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
         azkarTable.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
+        // Unbind from static observables when window closes to avoid retaining closed UI trees
+        root.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                return;
+            }
+            newScene.windowProperty().addListener((wObs, oldWindow, newWindow) -> {
+                if (newWindow != null) {
+                    newWindow.setOnHidden(e -> unbindControls(deleteDisabled));
+                }
+            });
+        });
+    }
+
+    private void unbindControls(BooleanBinding deleteDisabled) {
+        deleteAllBTN.disableProperty().unbind();
+        deleteDisabled.dispose();
+        returnToDefaultBTN.disableProperty().unbind();
+        addButton.disableProperty().unbind();
+        azkarTable.disableProperty().unbind();
     }
 
     private void setupExpandOnHover(JFXButton button) {

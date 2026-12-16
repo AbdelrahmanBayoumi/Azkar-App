@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 public class AbsoluteZekrDeleteAllTest {
 
@@ -42,6 +43,11 @@ public class AbsoluteZekrDeleteAllTest {
             AbsoluteZekr.deleteAllFromDatabase(connection);
             assertEquals(0, countRows(statement, "absolute_zekr"));
         }
+    }
+
+    @Test
+    public void deleteAllInProgressDefaultsToFalse() {
+        assertFalse(AbsoluteZekr.deleteAllInProgressProperty().get());
     }
 
     private int countRows(Statement statement, String tableName) throws Exception {

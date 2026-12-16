@@ -21,6 +21,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
@@ -50,10 +52,39 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         }
     }
 
+    @FunctionalInterface
+    private interface SqlConnectionAction {
+        void execute(Connection connection) throws SQLException;
+    }
+
     public static void deleteAll() {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
-        if (deleteAllInProgress.get()
-                || !BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("deleteAllAzkarWarning")))) {
+        runConfirmedDbMutation(
+                Utility.toUTF(bundle.getString("deleteAllAzkarWarning")),
+                AbsoluteZekr::deleteAllFromDatabase,
+                AbsoluteZekr.class.getName() + ".deleteAll()",
+                Utility.toUTF(bundle.getString("deleteAllAzkarError"))
+        );
+    }
+
+    public static void returnDefault() {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        runConfirmedDbMutation(
+                Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")),
+                connection -> {
+                    deleteAllFromDatabase(connection);
+                    try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                        insertStatement.execute();
+                    }
+                },
+                AbsoluteZekr.class.getName() + ".returnDefault()",
+                null
+        );
+    }
+
+    private static void runConfirmedDbMutation(String confirmMessage, SqlConnectionAction action,
+                                               String logContext, String errorMessage) {
+        if (deleteAllInProgress.get() || !BuilderUI.showConfirmAlert(true, confirmMessage)) {
             return;
         }
         deleteAllInProgress.set(true);
@@ -61,53 +92,37 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             try {
                 Connection connection = DatabaseManager.getInstance().con;
                 synchronized (connection) {
-                    deleteAllFromDatabase(connection);
+                    action.execute(connection);
                 }
                 Platform.runLater(AbsoluteZekr::fetchData);
             } catch (Exception ex) {
-                Logger.error(null, ex, AbsoluteZekr.class.getName() + ".deleteAll()");
-                Platform.runLater(() -> BuilderUI.showOkAlert(
-                        Alert.AlertType.ERROR,
-                        Utility.toUTF(bundle.getString("deleteAllAzkarError")),
-                        bundle
-                ));
+                Logger.error(null, ex, logContext);
+                if (errorMessage != null) {
+                    Platform.runLater(() -> BuilderUI.showOkAlert(
+                            Alert.AlertType.ERROR,
+                            errorMessage,
+                            LanguageBundle.getInstance().getResourceBundle()
+                    ));
+                }
             } finally {
                 Platform.runLater(() -> deleteAllInProgress.set(false));
             }
         }).start();
     }
 
-    public static void returnDefault() {
-        try {
-            final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
-            if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")))) {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    deleteAllFromDatabase(connection);
-                    // reset default values
-                    try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
-                        insertStatement.execute();
-                    }
-                }
-                fetchData();
-            }
-        } catch (Exception ex) {
-            Logger.error(null, ex, AbsoluteZekr.class.getName() + ".returnDefault()");
-        }
-    }
-
     public static boolean fetchData() {
-        absoluteZekrObservableList.clear();
         try {
+            List<AbsoluteZekr> loaded = new ArrayList<>();
             Connection connection = DatabaseManager.getInstance().con;
             synchronized (connection) {
                 try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM absolute_zekr");
                      ResultSet res = statement.executeQuery()) {
                     while (res.next()) {
-                        absoluteZekrObservableList.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
+                        loaded.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
                     }
                 }
             }
+            absoluteZekrObservableList.setAll(loaded);
             return true;
         } catch (Exception ex) {
             Logger.error(null, ex, AbsoluteZekr.class.getName() + ".fetchData()");
