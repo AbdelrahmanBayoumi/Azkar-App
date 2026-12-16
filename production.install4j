@@ -30,7 +30,7 @@
     </entries>
   </files>
   <launchers>
-    <launcher name="${compiler:APP_SHORT_NAME}" id="59" checkUpdater="true" updateExecutionMode="gui">
+    <launcher name="${compiler:APP_SHORT_NAME}" id="59">
       <executable name="${compiler:APP_FULL_NAME}" iconSet="true" iconFile="${compiler:ICON_ICO}" executableDir="." redirectStdout="true" executableMode="gui" singleInstance="true" checkConsoleParameter="true" dpiAware="false" />
       <java mainClass="${compiler:MAIN_CLASS_PATH}">
         <classPath>
@@ -318,7 +318,7 @@ return false;
                 <serializedBean>
                   <property name="launcherId" type="string">59</property>
                 </serializedBean>
-                <condition>context.getBooleanVariable("executeLauncherAction") &amp;&amp; (!context.isUnattended())</condition>
+                <condition>context.isUnattended() ? (context.isUpdateInstallation() &amp;&amp; "true".equals(context.getVariable("azkarRestartAfterUpdate"))) : context.getBooleanVariable("executeLauncherAction")</condition>
               </action>
             </actions>
             <formComponents>
@@ -760,7 +760,7 @@ context.goForward(1, true, true);
                       <property name="variableName" type="string">updaterDownloadFile</property>
                     </serializedBean>
                   </action>
-                  <action id="82" beanClass="com.install4j.runtime.beans.actions.net.DownloadFileAction" actionElevationType="elevated" failureStrategy="quit">
+                  <action id="82" beanClass="com.install4j.runtime.beans.actions.net.DownloadFileAction" actionElevationType="none" failureStrategy="quit">
                     <serializedBean>
                       <property name="targetFile">
                         <object class="java.io.File">
@@ -770,7 +770,54 @@ context.goForward(1, true, true);
                       <property name="url" type="string">${installer:updaterDownloadUrl}</property>
                     </serializedBean>
                   </action>
-                  <action id="83" beanClass="com.install4j.runtime.beans.actions.files.SetModeAction" actionElevationType="elevated">
+                  <action name="Verify downloaded installer SHA-256" id="808" beanClass="com.install4j.runtime.beans.actions.control.RunScriptAction" actionElevationType="none" failureStrategy="quit">
+                    <serializedBean>
+                      <property name="script">
+                        <object class="com.install4j.api.beans.ScriptProperty">
+                          <property name="value" type="string">import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.security.MessageDigest;
+
+UpdateDescriptorEntry entry = (UpdateDescriptorEntry)context.getVariable("updateDescriptorEntry");
+String expected = entry != null ? entry.getSha256Sum() : null;
+String filePath = (String)context.getVariable("updaterDownloadFile");
+File downloadedFile = filePath != null ? new File(filePath) : null;
+
+if (expected == null || expected.trim().isEmpty() || downloadedFile == null || !downloadedFile.isFile()) {
+    if (downloadedFile != null &amp;&amp; downloadedFile.exists()) {
+        downloadedFile.delete();
+    }
+    Util.logError(null, "Updater SHA-256 verification failed: missing expected checksum or downloaded file.");
+    return false;
+}
+
+MessageDigest digest = MessageDigest.getInstance("SHA-256");
+byte[] buffer = new byte[8192];
+try (InputStream in = new FileInputStream(downloadedFile)) {
+    int read;
+    while ((read = in.read(buffer)) != -1) {
+        digest.update(buffer, 0, read);
+    }
+}
+byte[] hash = digest.digest();
+StringBuilder actual = new StringBuilder(hash.length * 2);
+for (byte b : hash) {
+    actual.append(Character.forDigit((b &gt;&gt; 4) &amp; 0xF, 16));
+    actual.append(Character.forDigit(b &amp; 0xF, 16));
+}
+
+if (!actual.toString().equalsIgnoreCase(expected.trim())) {
+    downloadedFile.delete();
+    Util.logError(null, "Updater SHA-256 mismatch: expected=" + expected.trim() + ", actual=" + actual);
+    return false;
+}
+return true;</property>
+                        </object>
+                      </property>
+                    </serializedBean>
+                  </action>
+                  <action id="83" beanClass="com.install4j.runtime.beans.actions.files.SetModeAction" actionElevationType="none">
                     <serializedBean>
                       <property name="files" type="array" class="java.io.File" length="1">
                         <element index="0">
@@ -804,7 +851,7 @@ context.goForward(1, true, true);
                         <serializedBean>
                           <property name="conditionExpression">
                             <object class="com.install4j.api.beans.ScriptProperty">
-                              <property name="value" type="string">!context.getBooleanVariable("isArchive") &amp;&amp; ((Integer)context.getVariable("updaterLaunchSelection")).intValue() == 0</property>
+                              <property name="value" type="string">!context.getBooleanVariable("isArchive") &amp;&amp; (context.isUnattended() || Integer.valueOf(0).equals(context.getVariable("updaterLaunchSelection")))</property>
                             </object>
                           </property>
                         </serializedBean>
@@ -821,6 +868,7 @@ if (context.isUnattended()) {
     args.add("-q");
     args.add("-wait");
     args.add("20");
+    args.add("-VazkarRestartAfterUpdate=true");
     if (context.getProgressInterface() instanceof SplashProgressInterface) {
         args.add("-splash");
         args.add("Installing");

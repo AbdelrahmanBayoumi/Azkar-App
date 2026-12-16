@@ -108,7 +108,7 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.17.0</version>
+            <version>2.17.1</version>
         </dependency>
 
         <!-- Dorkbox SystemTray: uses native AppIndicator/GTK via JNA; some Linux desktops still need AppIndicator support -->
