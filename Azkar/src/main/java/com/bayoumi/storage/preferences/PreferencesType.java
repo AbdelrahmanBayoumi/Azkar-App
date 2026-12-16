@@ -35,6 +35,7 @@ public enum PreferencesType implements KeyValueDefault {
     VOLUME("volume", "100"),
     PRAYER_VOLUME("prayer_volume", "100"),
     AZKAR_DURATION("azkar_duration", "30"),
+    AUTO_AZKAR_DURATION("auto_azkar_duration", "false"),
     FAJR_ADJUSTMENT("fajr_adjustment", "0"),
     SUNRISE_ADJUSTMENT("sunrise_adjustment", "0"),
     DHUHR_ADJUSTMENT("dhuhr_adjustment", "0"),

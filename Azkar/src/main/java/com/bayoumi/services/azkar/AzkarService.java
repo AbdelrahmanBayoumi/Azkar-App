@@ -2,6 +2,7 @@ package com.bayoumi.services.azkar;
 
 import com.bayoumi.controllers.home.periods.AzkarPeriodsController;
 import com.bayoumi.models.azkar.AbsoluteZekr;
+import com.bayoumi.models.settings.AzkarSettings;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.EditablePeriodTimerTask;
 import com.bayoumi.services.statistics.StatisticsService;
@@ -9,6 +10,7 @@ import com.bayoumi.storage.statistics.StatisticsType;
 import com.bayoumi.util.gui.notfication.Notification;
 import com.bayoumi.util.gui.notfication.NotificationAudio;
 import com.bayoumi.util.gui.notfication.NotificationContent;
+import com.bayoumi.util.gui.notfication.NotificationDurationCalculator;
 import com.bayoumi.util.gui.notfication.NotificationOwnerManager;
 import javafx.application.Platform;
 
@@ -47,12 +49,20 @@ public class AzkarService {
             }
             StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_SHOWN);
 
-            Platform.runLater(()
-                    -> Notification.create(new NotificationContent(currentZekr.getText(), null),
-                    Settings.getInstance().getAzkarSettings().getAzkarDuration(),
-                    Settings.getInstance().getNotificationSettings().getPosition(),
-                    () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
-                    new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume())));
+            String zekrText = currentZekr.getText();
+            Platform.runLater(() -> {
+                AzkarSettings azkarSettings = Settings.getInstance().getAzkarSettings();
+                int durationSeconds = NotificationDurationCalculator.resolveDurationSeconds(
+                        azkarSettings.isAutoAzkarDuration(),
+                        azkarSettings.getAzkarDuration(),
+                        zekrText
+                );
+                Notification.create(new NotificationContent(zekrText, null),
+                        durationSeconds,
+                        Settings.getInstance().getNotificationSettings().getPosition(),
+                        () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
+                        new NotificationAudio(azkarSettings.getAudioName(), azkarSettings.getVolume()));
+            });
             currentZekrIndex = (currentZekrIndex + 1) % AbsoluteZekr.absoluteZekrObservableList.size();
         },
                 azkarPeriodsController::getPeriod);
