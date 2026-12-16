@@ -8,6 +8,9 @@ import java.util.Observable;
 
 public class AzkarSettings extends Observable {
 
+    public static final int MIN_AZKAR_DURATION_SECONDS = 1;
+    public static final int MAX_AZKAR_DURATION_SECONDS = 60;
+
     private int morningAzkarReminder;
     private int nightAzkarReminder;
     private String audioName;
@@ -40,8 +43,12 @@ public class AzkarSettings extends Observable {
         this.volume = Preferences.getInstance().getInt(PreferencesType.VOLUME);
         this.prayerVolume = Preferences.getInstance().getInt(PreferencesType.PRAYER_VOLUME);
         this.timedAzkarFontSize = Preferences.getInstance().getInt(PreferencesType.TIMED_AZKAR_FONT_SIZE);
-        this.azkarDuration = Preferences.getInstance().getInt(PreferencesType.AZKAR_DURATION);
+        this.azkarDuration = clampAzkarDuration(Preferences.getInstance().getInt(PreferencesType.AZKAR_DURATION));
 
+    }
+
+    public static int clampAzkarDuration(int seconds) {
+        return Math.max(MIN_AZKAR_DURATION_SECONDS, Math.min(MAX_AZKAR_DURATION_SECONDS, seconds));
     }
 
     public int getTimedAzkarFontSize() {
@@ -180,11 +187,15 @@ public class AzkarSettings extends Observable {
     }
 
     public void setAzkarDuration(int azkarDuration) {
+        int clampedDuration = clampAzkarDuration(azkarDuration);
+        if (this.azkarDuration == clampedDuration) {
+            return;
+        }
         setChanged();
         // 1. set value to local variable
-        this.azkarDuration = azkarDuration;
+        this.azkarDuration = clampedDuration;
         // 2. save value to DB
-        Preferences.getInstance().set(PreferencesType.AZKAR_DURATION, azkarDuration + "");
+        Preferences.getInstance().set(PreferencesType.AZKAR_DURATION, clampedDuration + "");
     }
 
     public int getVolume() {

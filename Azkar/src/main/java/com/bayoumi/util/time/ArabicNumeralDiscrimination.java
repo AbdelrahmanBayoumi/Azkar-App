@@ -10,12 +10,26 @@ import java.util.ResourceBundle;
 public class ArabicNumeralDiscrimination {
 
     /**
-     * @param seconds value
-     * @return Arabic String for the numerical discrimination
-     * for seconds
+     * @param bundle  resource bundle for the active language
+     * @param seconds duration in seconds
+     * @return localized singular/dual/plural seconds label
      */
-    public static String secondsArabicPlurality(ResourceBundle bundle) {
-        return Utility.toUTF(bundle.getString("seconds"));
+    public static String secondsArabicPlurality(ResourceBundle bundle, int seconds) {
+        if ("LEFT_TO_RIGHT".equals(Utility.toUTF(bundle.getString("dir")))) {
+            return seconds == 1
+                    ? Utility.toUTF(bundle.getString("oneSecond"))
+                    : Utility.toUTF(bundle.getString("seconds"));
+        }
+        if (seconds == 1) {
+            return Utility.toUTF(bundle.getString("oneSecond"));
+        }
+        if (seconds == 2) {
+            return Utility.toUTF(bundle.getString("twoSeconds"));
+        }
+        if (seconds >= 3 && seconds <= 10) {
+            return Utility.toUTF(bundle.getString("seconds"));
+        }
+        return Utility.toUTF(bundle.getString("oneSecond"));
     }
 
 
