@@ -26,7 +26,7 @@
          </padding>
          <HBox alignment="CENTER" nodeOrientation="RIGHT_TO_LEFT">
             <children>
-               <HBox fx:id="hijriDateBox" alignment="CENTER" onMouseClicked="#goToHijriEvents" spacing="8.0" style="-fx-padding: 2 6 2 6; -fx-background-radius: 10;">
+               <HBox fx:id="hijriDateBox" alignment="CENTER" onMouseClicked="#openHijriCalendar" spacing="8.0" styleClass="hijri-date-chip">
                   <cursor>
                      <Cursor fx:constant="HAND" />
                   </cursor>

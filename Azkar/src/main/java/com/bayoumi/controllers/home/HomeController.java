@@ -162,7 +162,7 @@ public class HomeController implements Initializable {
         morningAzkarButton.setText(Utility.toUTF(bundle.getString("morningAzkar")));
         nightAzkarButton.setText(Utility.toUTF(bundle.getString("nightAzkar")));
         settingsButton.setText(Utility.toUTF(bundle.getString("settings")));
-        PopOverUtil.init(hijriDateBox, Utility.toUTF(bundle.getString("hijriEvents.tooltip")));
+        PopOverUtil.init(hijriDateBox, Utility.toUTF(bundle.getString("hijriCalendar.openTooltip")));
     }
 
 
@@ -247,16 +247,16 @@ public class HomeController implements Initializable {
     }
 
     @FXML
-    private void goToHijriEvents() {
+    private void openHijriCalendar() {
         try {
-            final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.HijriEvents.toString()));
+            final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.HijriCalendar.toString()));
             final Scene scene = new Scene(fxmlLoader.load());
             scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
-            final Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("hijriEvents.title")));
+            final Stage stage = BuilderUI.initStageDecorated(scene, Utility.toUTF(bundle.getString("hijriCalendar.title")));
             HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
             stage.showAndWait();
         } catch (Exception e) {
-            Logger.error(null, e, getClass().getName() + ".goToHijriEvents()");
+            Logger.error(null, e, getClass().getName() + ".openHijriCalendar()");
         }
     }
 
