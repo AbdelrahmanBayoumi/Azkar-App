@@ -25,6 +25,7 @@ public enum Locations {
     Onboarding("/com/bayoumi/views/onboarding/Onboarding.fxml"),
     VersionInstalled("/com/bayoumi/views/onboarding/VersionInstalled.fxml"),
     Feedback("/com/bayoumi/views/feedback/Feedback.fxml"),
+    HijriEvents("/com/bayoumi/views/events/HijriEvents.fxml"),
     HijriCalendar("/com/bayoumi/views/calendar/HijriCalendar.fxml");
 
     private final String name;
