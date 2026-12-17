@@ -1,17 +1,33 @@
 <h1 align=center>📜 Changelog - سجل التغيير</h1>
 <p align=center>سجل التغيير هو ملف يحتوي على قائمة مرتبة ترتيبًا زمنيًا بالتغييرات الملحوظة لكل إصدار من المشروع.</p>
 
-## [Unreleased](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.1...HEAD)
+## [Unreleased](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.4.0...HEAD)
 
-## [1.3.1](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.0...1.3.1) - Unreleased yet
+## [1.4.0](https://github.com/AbdelrahmanBayoumi/Azkar-App/compare/1.3.0...1.4.0) - Unreleased yet
+
+### Add
+
+- 📅 Add standalone monthly Hijri calendar screen reachable from the Home header chip [#102](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/102) [#149](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/149)
+- 🌙 Add Islamic Events screen with upcoming countdowns and highlight event days with PopOver in the Hijri calendar [#78](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/78) [#133](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/133)
+- ⏭️ Add "Skip This Version" option and unattended silent auto-update support [#129](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/129) [#150](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/150)
+- ✅ Auto-close Morning/Night Azkar window on completion with configurable setting [#96](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/96) [#137](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/137)
+- 🗑️ Add "Delete All" button for Absolute Azkar with confirmation and async DB handling [#117](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/117) [#134](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/134)
+- 🎲 Add Random notification position option (`NotificationPosition.RANDOM`) [#94](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/94) [#139](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/139)
+- ℹ️ Add prayer calculation method details PopOver (Fajr/Isha angles & intervals) [#82](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/82) [#142](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/142)
+- 🔊 Add a delete button on each uploaded custom Adhan audio in the Adhan list [#103](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/103)
+
+### Enhancement
+
+- 🗺️ Update bundled `locations.db` to v1.1.0 (more countries, cities, and Arabic names) [#93](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/93) [#104](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/104) [#106](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/106) [#132](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/132)
+- 📦 Slim Windows installer bundle and bump `jackson-databind` to `2.17.1` [#151](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/151)
+- 🧪 Add GitHub Actions CI workflow and unit test suite [#127](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/127)
 
 ### Fix
 
-- 🔊 Add a delete button on each uploaded custom Adhan audio in the Adhan list [#103](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/103)
-- 🛠️ Harden GitHub release version parsing, retry logging, and notification owner window lifecycle [#124](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/124)
-- 🔒 Fix false "already running" single-instance startup lock [#97](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/97)
+- 🛠️ Harden GitHub release version parsing, retry logging, `SQLITE_FULL` diagnostics, and notification owner window lifecycle [#124](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/124) [#125](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/125)
+- 🔒 Fix false "already running" single-instance startup lock [#97](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/97) [#130](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/130)
+- 💬 Stabilize `PopOverUtil` hover hide delay (`250ms`) and RTL orientation [#81](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/81) [#146](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/146)
 - 🕒 Update bundled JRE timezone data (fixes Morocco prayer times) [#121](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/121)
-- 🗺️ Update locations database: more countries and cities, more Arabic names [#93](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/93) [#104](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/104) [#106](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/106)
 
 ## [1.3.0](https://github.com/AbdelrahmanBayoumi/Azkar-App/releases/tag/1.3.0) - 2025-05-06
 
