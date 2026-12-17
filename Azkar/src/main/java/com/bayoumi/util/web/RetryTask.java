@@ -30,6 +30,7 @@ public class RetryTask {
      */
     public boolean execute() {
         long backoff = initialBackoffMs;
+        Exception lastException = null;
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
             Logger.debug(String.format("[RetryTask-%s] Attempt %d/%d...", threadName, attempt, maxRetries));
             try {
@@ -37,7 +38,8 @@ public class RetryTask {
                     return true;
                 }
             } catch (Exception e) {
-                Logger.error(String.format("[RetryTask-%s] Exception on attempt %d", threadName, attempt), e, getClass().getName() + ".execute()");
+                lastException = e;
+                Logger.debug(String.format("[RetryTask-%s] Exception on attempt %d: %s", threadName, attempt, e.getMessage()));
             }
 
             if (attempt == maxRetries) {
@@ -60,7 +62,7 @@ public class RetryTask {
             backoff *= 2;
         }
 
-        Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName), getClass().getName() + ".execute()");
+        Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
         return false;
     }
 

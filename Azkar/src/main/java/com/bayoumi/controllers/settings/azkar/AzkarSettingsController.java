@@ -5,9 +5,9 @@ import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.settings.*;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
-import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.audio.AudioPlayer;
 import com.bayoumi.util.gui.*;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
@@ -27,14 +27,11 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.media.Media;
-import javafx.scene.media.MediaPlayer;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -52,15 +49,16 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     private AzkarSettings azkarSettings;
     private NotificationSettings notificationSettings;
     private JFXButton currentFrequency;
-    private MediaPlayer MEDIA_PLAYER;
+    private AudioPlayer audioPlayer;
     private double previousValue = 50;
     private boolean isMuted = false;
+    private boolean refreshingPositionCombo = false;
     @FXML
     private ScrollPane scrollPane;
     @FXML
     private VBox root, periodBox;
     @FXML
-    private JFXComboBox<Pos> posComboBox;
+    private JFXComboBox<NotificationPosition> posComboBox;
     @FXML
     private JFXButton highFrequency, midFrequency, lowFrequency, rearFrequency;
     @FXML
@@ -102,6 +100,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
         posComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationLocation")));
+        refreshPositionComboBoxLabels(bundle);
         azkarAlarmComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.alarmSound")));
         theSoundAndLocationOfTheAlertForAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.theSoundAndLocationOfTheAlertForAzkar")));
         morningAndNightAzkarTitle.setText(Utility.toUTF(bundle.getString("settings.azkar.morningAndNightAzkar")));
@@ -151,10 +150,9 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         azkarAlarmComboBox.setOnAction(event -> {
             playButton.setDisable(azkarAlarmComboBox.getValue().equals("بدون صوت"));
             volumeBox.setDisable(azkarAlarmComboBox.getValue().equals("بدون صوت"));
-            if (MEDIA_PLAYER != null && MEDIA_PLAYER.getStatus().equals(MediaPlayer.Status.PLAYING)) {
-                MEDIA_PLAYER.stop();
-                MEDIA_PLAYER.dispose(); // Release the resources
-                MEDIA_PLAYER = null;   // Remove reference
+            if (audioPlayer != null && audioPlayer.isPlaying()) {
+                audioPlayer.stop();
+                audioPlayer = null;
                 playButton.setGraphic(playIcon);
                 playButton.setPadding(new Insets(5, 14, 5, 8));
             }
@@ -175,19 +173,15 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
             } else if (volumeSlider.getValue() == 0) {
                 volume.setIcon(OctIcon.MUTE);
             }
-            if (null != MEDIA_PLAYER) {
-                MEDIA_PLAYER.setVolume(azkarSettings.getVolume() / 100.0);
+            if (null != audioPlayer) {
+                audioPlayer.setVolume(azkarSettings.getVolume() / 100.0);
             }
         });
 
         notificationSettings = Settings.getInstance().getNotificationSettings();
-        posComboBox.setItems(FXCollections.observableArrayList(Pos.TOP_RIGHT, Pos.BOTTOM_RIGHT, Pos.TOP_LEFT, Pos.BOTTOM_LEFT, Pos.CENTER));
-        posComboBox.setValue(notificationSettings.getPosition());
-        if (Settings.getInstance().getLanguage().equals(Language.Arabic)) {
-            posComboBox.setConverter(NotificationSettings.posArabicConverter());
-        } else {
-            posComboBox.setConverter(NotificationSettings.posEnglishConverter());
-        }
+        posComboBox.setItems(FXCollections.observableArrayList(NotificationPosition.values()));
+        posComboBox.setValue(notificationSettings.getSelectedPosition());
+        refreshPositionComboBoxLabels(bundle);
 
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
@@ -213,28 +207,32 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void play() {
-        if (MEDIA_PLAYER != null && MEDIA_PLAYER.getStatus().equals(MediaPlayer.Status.PLAYING)) {
-            MEDIA_PLAYER.stop();
-            MEDIA_PLAYER.dispose(); // Release the resources
-            MEDIA_PLAYER = null;   // Remove reference
+        if (audioPlayer != null && audioPlayer.isPlaying()) {
+            audioPlayer.stop();
+            audioPlayer = null;
             playButton.setGraphic(playIcon);
         } else {
             String fileName = azkarAlarmComboBox.getValue();
             Logger.debug(fileName);
             if (!fileName.equals("بدون صوت")) {
+                File audioFile = NotificationAudio.resolveAudioFile(fileName);
+                if (audioFile == null) {
+                    BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorPlayingAudio")), bundle);
+                    return;
+                }
                 try {
-                    MEDIA_PLAYER = new MediaPlayer(new Media(new File(Constants.assetsPath + "/audio/" + fileName).toURI().toString()));
+                    audioPlayer = new AudioPlayer(audioFile);
                 } catch (Exception e) {
                     Logger.error(null, e, getClass().getName() + ".play()");
                     BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorPlayingAudio")), bundle);
                     return;
                 }
-                MEDIA_PLAYER.setVolume(azkarSettings.getVolume() / 100.0);
-                MEDIA_PLAYER.play();
+                audioPlayer.setVolume(azkarSettings.getVolume() / 100.0);
+                audioPlayer.setOnEndOfMedia(() -> playButton.setGraphic(playIcon));
+                audioPlayer.play();
                 // playing
                 playButton.setGraphic(pauseIcon);
                 playButton.setPadding(new Insets(5, 11, 5, 11));
-                MEDIA_PLAYER.setOnEndOfMedia(() -> playButton.setGraphic(playIcon));
             }
         }
     }
@@ -337,9 +335,29 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         }
     }
 
+    private void refreshPositionComboBoxLabels(ResourceBundle activeBundle) {
+        boolean isRtl = "RIGHT_TO_LEFT".equals(Utility.toUTF(activeBundle.getString("dir")));
+        NotificationPosition currentSelection = posComboBox.getValue();
+        posComboBox.setConverter(isRtl
+                ? NotificationSettings.posArabicConverter()
+                : NotificationSettings.posEnglishConverter());
+        if (currentSelection != null) {
+            refreshingPositionCombo = true;
+            try {
+                posComboBox.setValue(null);
+                posComboBox.setValue(currentSelection);
+            } finally {
+                refreshingPositionCombo = false;
+            }
+        }
+    }
+
     @FXML
     private void selectPosition() {
-        notificationSettings.setPosition(posComboBox.getValue());
+        if (refreshingPositionCombo) {
+            return;
+        }
+        notificationSettings.setSelectedPosition(posComboBox.getValue());
     }
 
     @FXML

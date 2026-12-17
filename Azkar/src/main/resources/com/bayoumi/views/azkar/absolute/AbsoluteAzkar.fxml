@@ -50,6 +50,16 @@
             <String fx:value="_18" />
          </styleClass>
       </JFXButton>
+      <JFXButton fx:id="deleteAllBTN" contentDisplay="GRAPHIC_ONLY" focusTraversable="false" graphicTextGap="10.0" onAction="#deleteAll" text="حذف الكل">
+         <graphic>
+            <FontAwesomeIconView glyphName="TRASH" size="25" />
+         </graphic>
+         <styleClass>
+            <String fx:value="close-button" />
+            <String fx:value="font-text-bold" />
+            <String fx:value="_18" />
+         </styleClass>
+      </JFXButton>
    </HBox>
    <JFXTreeTableView fx:id="azkarTable" styleClass="table" VBox.vgrow="ALWAYS">
       <columnResizePolicy>

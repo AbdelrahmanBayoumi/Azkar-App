@@ -7,70 +7,43 @@ import javafx.geometry.Pos;
 import javafx.util.StringConverter;
 
 import java.util.Objects;
+import java.util.Random;
 
 public class NotificationSettings {
-    private Pos position;
+    private NotificationPosition notificationPosition;
     private final NotificationColor notificationColor;
+    private final Random random;
 
     protected NotificationSettings() {
-        this.position = Pos.BOTTOM_RIGHT;
+        this.notificationPosition = NotificationPosition.BOTTOM_RIGHT;
         this.notificationColor = new NotificationColor();
+        this.random = new Random();
         loadSettings();
     }
 
-    public static StringConverter<Pos> posEnglishConverter() {
-        return new StringConverter<Pos>() {
+    public static StringConverter<NotificationPosition> posEnglishConverter() {
+        return new StringConverter<NotificationPosition>() {
             @Override
-            public String toString(Pos object) {
-                if (object.equals(Pos.TOP_RIGHT)) {
-                    return "Top Right";
-                }
-                if (object.equals(Pos.BOTTOM_RIGHT)) {
-                    return "Bottom Right";
-                }
-                if (object.equals(Pos.TOP_LEFT)) {
-                    return "Top Left";
-                }
-                if (object.equals(Pos.BOTTOM_LEFT)) {
-                    return "Bottom Left";
-                }
-                if (object.equals(Pos.CENTER)) {
-                    return "Center";
-                }
-                return object.toString();
+            public String toString(NotificationPosition object) {
+                return object == null ? "" : object.getEnglishLabel();
             }
 
             @Override
-            public Pos fromString(String string) {
+            public NotificationPosition fromString(String string) {
                 return null;
             }
         };
     }
 
-    public static StringConverter<Pos> posArabicConverter() {
-        return new StringConverter<Pos>() {
+    public static StringConverter<NotificationPosition> posArabicConverter() {
+        return new StringConverter<NotificationPosition>() {
             @Override
-            public String toString(Pos object) {
-                if (object.equals(Pos.TOP_RIGHT)) {
-                    return "أعلى اليمين";
-                }
-                if (object.equals(Pos.BOTTOM_RIGHT)) {
-                    return "أسفل اليمين";
-                }
-                if (object.equals(Pos.TOP_LEFT)) {
-                    return "أعلى اليسار";
-                }
-                if (object.equals(Pos.BOTTOM_LEFT)) {
-                    return "أسفل اليسار";
-                }
-                if (object.equals(Pos.CENTER)) {
-                    return "في المنتصف";
-                }
-                return object.toString();
+            public String toString(NotificationPosition object) {
+                return object == null ? "" : object.getArabicLabel();
             }
 
             @Override
-            public Pos fromString(String string) {
+            public NotificationPosition fromString(String string) {
                 return null;
             }
         };
@@ -78,22 +51,33 @@ public class NotificationSettings {
 
     private void loadSettings() {
         try {
-            this.position = Pos.valueOf(Preferences.getInstance().get(PreferencesType.NOTIFICATION_POS, PreferencesType.NOTIFICATION_POS.getDefaultValue()));
+            String rawPos = Preferences.getInstance().get(
+                    PreferencesType.NOTIFICATION_POS,
+                    PreferencesType.NOTIFICATION_POS.getDefaultValue()
+            );
+            this.notificationPosition = NotificationPosition.fromPreference(rawPos);
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".loadSettings()");
         }
     }
 
     public Pos getPosition() {
-        if (position == null)
+        if (notificationPosition == null) {
             return Pos.BOTTOM_RIGHT;
-        return position;
+        }
+        return notificationPosition.resolvePosition(random);
     }
 
-    public void setPosition(Pos position) {
-        if (Objects.equals(this.position, position)) return;
-        this.position = position;
-        Preferences.getInstance().set(PreferencesType.NOTIFICATION_POS, this.position.toString());
+    public NotificationPosition getSelectedPosition() {
+        return notificationPosition == null ? NotificationPosition.BOTTOM_RIGHT : notificationPosition;
+    }
+
+    public void setSelectedPosition(NotificationPosition selectedPosition) {
+        if (selectedPosition == null || Objects.equals(this.notificationPosition, selectedPosition)) {
+            return;
+        }
+        this.notificationPosition = selectedPosition;
+        Preferences.getInstance().set(PreferencesType.NOTIFICATION_POS, this.notificationPosition.name());
     }
 
     public String getBorderColor() {
@@ -123,7 +107,7 @@ public class NotificationSettings {
     @Override
     public String toString() {
         return "NotificationSettings{" +
-                "position=" + position +
+                "notificationPosition=" + notificationPosition +
                 ", notificationColor=" + notificationColor +
                 '}';
     }

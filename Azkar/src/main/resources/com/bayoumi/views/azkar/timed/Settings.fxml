@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.jfoenix.controls.JFXButton?>
+<?import com.jfoenix.controls.JFXCheckBox?>
 <?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
@@ -75,5 +76,16 @@
     </HBox>
     <HBox alignment="CENTER" VBox.vgrow="ALWAYS">
         <Text fx:id="textPreview" strokeType="OUTSIDE" strokeWidth="0.0" styleClass="zekr-text" text="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" />
+    </HBox>
+    <HBox alignment="CENTER">
+        <padding>
+            <Insets bottom="6.0" top="8.0" />
+        </padding>
+        <JFXCheckBox fx:id="closeOnCompletionCheckBox" focusTraversable="false" onAction="#onCloseOnCompletionChange" text="إغلاق النافذة تلقائيًا بعد إتمام الأذكار">
+            <styleClass>
+                <String fx:value="font-text-bold" />
+                <String fx:value="_16" />
+            </styleClass>
+        </JFXCheckBox>
     </HBox>
 </VBox>
