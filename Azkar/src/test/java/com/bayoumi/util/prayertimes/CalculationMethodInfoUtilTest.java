@@ -24,8 +24,8 @@ public class CalculationMethodInfoUtilTest {
         String arInfo = CalculationMethodInfoUtil.formatMethodDescription(egyptian, arBundle);
         String enInfo = CalculationMethodInfoUtil.formatMethodDescription(egyptian, enBundle);
 
-        assertTrue(arInfo.contains("19.5°"));
-        assertTrue(arInfo.contains("17.5°"));
+        assertTrue(arInfo.contains("19.5 درجة"));
+        assertTrue(arInfo.contains("17.5 درجة"));
         assertTrue(enInfo.contains("Egyptian General Authority of Survey"));
         assertTrue(enInfo.contains("19.5°"));
         assertTrue(enInfo.contains("17.5°"));
