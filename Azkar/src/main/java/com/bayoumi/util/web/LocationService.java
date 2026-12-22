@@ -6,6 +6,7 @@ import com.bayoumi.util.file.FileUtils;
 import kong.unirest.UnirestException;
 import kong.unirest.json.JSONObject;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.TimeZone;
@@ -55,24 +56,49 @@ public class LocationService {
         try {
             return getCityWithIP_API(IP);
         } catch (Exception e1) {
-            Logger.error("IP-API failed: " + e1.getMessage(), e1, LocationService.class.getName() + ".getCity()");
+            Logger.warn("IP-API failed, trying IP2Location fallback", e1);
             try {
                 return getCityWithIp2location(IP);
             } catch (Exception e2) {
-                Logger.error("IP2Location failed: " + e2.getMessage(), e2, LocationService.class.getName() + ".getCity()");
-
-                // Now categorize the final error:
-                String finalMsg;
-                if (e2.getMessage().contains("Network error") || e2.getCause() instanceof UnirestException) {
-                    finalMsg = "No internet connection or endpoint unreachable.";
-                } else if (e2.getMessage().contains("Invalid JSON")) {
-                    finalMsg = "Server returned unexpected response format.";
+                if (isNetworkFailure(e2)) {
+                    Logger.warn("IP2Location fallback failed due to network error", e2);
                 } else {
-                    finalMsg = "Unknown error while fetching city data.";
+                    Logger.error("IP2Location failed: " + e2.getMessage(), e2, LocationService.class.getName() + ".getCity()");
                 }
-
-                throw new Exception(finalMsg, e2);
+                throw new Exception(categorizeError(e2), e2);
             }
+        }
+    }
+
+    static boolean isNetworkFailure(Throwable e) {
+        Throwable current = e;
+        int depth = 0;
+        while (current != null && depth < 20) {
+            if (current instanceof UnirestException || current instanceof IOException) {
+                return true;
+            }
+            String message = current.getMessage();
+            if (message != null && message.contains("Network error")) {
+                return true;
+            }
+            Throwable next = current.getCause();
+            if (next == current) {
+                break;
+            }
+            current = next;
+            depth++;
+        }
+        return false;
+    }
+
+    static String categorizeError(Throwable e) {
+        String message = e != null ? e.getMessage() : null;
+        if (isNetworkFailure(e)) {
+            return "No internet connection or endpoint unreachable.";
+        } else if (message != null && message.contains("Invalid JSON")) {
+            return "Server returned unexpected response format.";
+        } else {
+            return "Unknown error while fetching city data.";
         }
     }
 
