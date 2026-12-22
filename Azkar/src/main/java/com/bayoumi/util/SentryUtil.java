@@ -22,10 +22,22 @@ public class SentryUtil {
 
             options.setBeforeSend((event, hint) -> {
                 event.setExtra("upTime", AppPropertiesUtil.getUptime());
-                Preferences.getInstance().getAllWithPrefix().forEach(event::setTag);
-                StatisticsStore.getInstance().getAllWithPrefix().forEach(event::setTag);
-                if (event.getUser() == null || event.getUser().getId() == null || event.getUser().getId().isEmpty()) {
-                    event.setUser(getSentryUser());
+                try {
+                    Preferences.getInstance().getAllWithPrefix().forEach(event::setTag);
+                } catch (Exception e) {
+                    Logger.debug("[SentryUtil] Failed to attach preferences tags: " + e.getMessage());
+                }
+                try {
+                    StatisticsStore.getInstance().getAllWithPrefix().forEach(event::setTag);
+                } catch (Exception e) {
+                    Logger.debug("[SentryUtil] Failed to attach statistics tags: " + e.getMessage());
+                }
+                try {
+                    if (event.getUser() == null || event.getUser().getId() == null || event.getUser().getId().isEmpty()) {
+                        event.setUser(getSentryUser());
+                    }
+                } catch (Exception e) {
+                    Logger.debug("[SentryUtil] Failed to attach user: " + e.getMessage());
                 }
                 return event;
             });
