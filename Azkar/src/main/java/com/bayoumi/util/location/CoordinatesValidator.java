@@ -1,5 +1,6 @@
 package com.bayoumi.util.location;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.regex.Pattern;
@@ -23,6 +24,13 @@ public class CoordinatesValidator {
 
     public static OptionalDouble parseLongitude(String rawValue) {
         return parseBoundedCoordinate(rawValue, MIN_LONGITUDE, MAX_LONGITUDE);
+    }
+
+    public static String formatCoordinate(double value) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("Coordinate must be finite: " + value);
+        }
+        return BigDecimal.valueOf(value == 0.0 ? 0.0 : value).stripTrailingZeros().toPlainString();
     }
 
     /**

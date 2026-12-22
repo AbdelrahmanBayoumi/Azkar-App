@@ -92,4 +92,41 @@ public class CoordinatesValidatorTest {
         assertFalse(CoordinatesValidator.parseCoordinatePair("30.0, 190.0").isPresent());
         assertFalse(CoordinatesValidator.parseCoordinatePair("Alexandria, Egypt").isPresent());
     }
+
+    @Test
+    public void formatCoordinate_avoidsScientificNotationAndNormalizesZero() {
+        assertEquals("-0.0005", CoordinatesValidator.formatCoordinate(-0.0005));
+        assertEquals("0.0001", CoordinatesValidator.formatCoordinate(0.0001));
+        assertEquals("0", CoordinatesValidator.formatCoordinate(-0.0));
+        assertEquals("0", CoordinatesValidator.formatCoordinate(0.0));
+        assertEquals("30.05", CoordinatesValidator.formatCoordinate(30.0500));
+        assertEquals("30", CoordinatesValidator.formatCoordinate(30.0));
+
+        double[] samples = {-0.0005, 0.0001, -0.0, 0.0, 30.0500, -90.0, 90.0};
+        for (double sample : samples) {
+            String formatted = CoordinatesValidator.formatCoordinate(sample);
+            OptionalDouble parsedLat = CoordinatesValidator.parseLatitude(formatted);
+            OptionalDouble parsedLon = CoordinatesValidator.parseLongitude(formatted);
+            assertTrue("Expected latitude to round-trip: " + formatted, parsedLat.isPresent());
+            assertTrue("Expected longitude to round-trip: " + formatted, parsedLon.isPresent());
+            double expected = sample == 0.0 ? 0.0 : sample;
+            assertEquals(expected, parsedLat.getAsDouble(), 0.0);
+            assertEquals(expected, parsedLon.getAsDouble(), 0.0);
+        }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void formatCoordinate_rejectsNaN() {
+        CoordinatesValidator.formatCoordinate(Double.NaN);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void formatCoordinate_rejectsPositiveInfinity() {
+        CoordinatesValidator.formatCoordinate(Double.POSITIVE_INFINITY);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void formatCoordinate_rejectsNegativeInfinity() {
+        CoordinatesValidator.formatCoordinate(Double.NEGATIVE_INFINITY);
+    }
 }

@@ -43,6 +43,7 @@ public class SelectLocationController implements Initializable {
     private ResourceBundle bundle;
     private LocationSelectionMode currentMode = LocationSelectionMode.CITY_LIST;
     private final AtomicLong searchRequestId = new AtomicLong(0);
+    private final AtomicLong autoLocationRequestId = new AtomicLong(0);
     private boolean updatingCoordinateFields = false;
     private OnlineLocationResult selectedOnlineResult;
 
@@ -78,27 +79,57 @@ public class SelectLocationController implements Initializable {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
         final LocationSelectionMode savedMode = prayerTimeSettings.getLocationSelectionMode();
 
+        // Invalidate any in-flight async requests and re-enable controls
+        searchRequestId.incrementAndGet();
+        searchLocationButton.setDisable(false);
+        autoLocationRequestId.incrementAndGet();
+        setAutoControlsDisabled(false);
+
         // Reset transient status/results UI
         statusLabel.setVisible(false);
         hideSearchStatus();
         hideSearchResults();
         coordinatesStatusLabel.setVisible(false);
         searchQueryField.clear();
-        selectedOnlineResult = null;
 
         // Init auto location text fields
         if (savedMode == LocationSelectionMode.AUTO) {
             autoCountry.setText(prayerTimeSettings.getCountry());
             autoCity.setText(prayerTimeSettings.getCity());
-            autoLatitude.setText(String.valueOf(prayerTimeSettings.getLatitude()));
-            autoLongitude.setText(String.valueOf(prayerTimeSettings.getLongitude()));
+            autoLatitude.setText(CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLatitude()));
+            autoLongitude.setText(CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLongitude()));
+        } else {
+            autoCountry.clear();
+            autoCity.clear();
+            autoLatitude.clear();
+            autoLongitude.clear();
         }
 
         // Init online search selected fields
         if (savedMode == LocationSelectionMode.ONLINE_SEARCH) {
-            searchSelectedPlace.setText(formatSavedPlaceName(prayerTimeSettings.getCity(), prayerTimeSettings.getCountry()));
-            searchLatitude.setText(String.valueOf(prayerTimeSettings.getLatitude()));
-            searchLongitude.setText(String.valueOf(prayerTimeSettings.getLongitude()));
+            String savedCountry = prayerTimeSettings.getCountry() != null ? prayerTimeSettings.getCountry().trim() : "";
+            String savedCity = prayerTimeSettings.getCity() != null ? prayerTimeSettings.getCity().trim() : "";
+            double savedLatitude = prayerTimeSettings.getLatitude();
+            double savedLongitude = prayerTimeSettings.getLongitude();
+            String displayName = formatSavedPlaceName(savedCity, savedCountry);
+            String countryCode = savedCountry.length() == 2 ? savedCountry : "";
+            String countryName = savedCountry.length() == 2 ? "" : savedCountry;
+            selectedOnlineResult = new OnlineLocationResult(
+                    displayName,
+                    savedCity,
+                    countryName,
+                    countryCode,
+                    savedLatitude,
+                    savedLongitude
+            );
+            searchSelectedPlace.setText(displayName);
+            searchLatitude.setText(CoordinatesValidator.formatCoordinate(savedLatitude));
+            searchLongitude.setText(CoordinatesValidator.formatCoordinate(savedLongitude));
+        } else {
+            selectedOnlineResult = null;
+            searchSelectedPlace.clear();
+            searchLatitude.clear();
+            searchLongitude.clear();
         }
 
         // Init manual city list text fields
@@ -106,8 +137,8 @@ public class SelectLocationController implements Initializable {
 
         // Init custom coordinates fields with current coordinates
         setCoordinateFieldsText(
-                String.valueOf(prayerTimeSettings.getLatitude()),
-                String.valueOf(prayerTimeSettings.getLongitude())
+                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLatitude()),
+                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLongitude())
         );
 
         // Activate saved mode without overwriting preferences
@@ -261,8 +292,8 @@ public class SelectLocationController implements Initializable {
         if (pair.isPresent()) {
             double[] values = pair.get();
             Platform.runLater(() -> setCoordinateFieldsText(
-                    String.valueOf(values[0]),
-                    String.valueOf(values[1])
+                    CoordinatesValidator.formatCoordinate(values[0]),
+                    CoordinatesValidator.formatCoordinate(values[1])
             ));
         }
     }
@@ -331,40 +362,54 @@ public class SelectLocationController implements Initializable {
     private void setCityComboBoxValue(City city) {
         if (city != null) {
             cities.setValue(city);
-            manualLatitude.setText(String.valueOf(city.getLatitude()));
-            manualLongitude.setText(String.valueOf(city.getLongitude()));
+            manualLatitude.setText(CoordinatesValidator.formatCoordinate(city.getLatitude()));
+            manualLongitude.setText(CoordinatesValidator.formatCoordinate(city.getLongitude()));
         }
     }
 
     @FXML
     private void getAutoLocation() {
+        final long requestId = autoLocationRequestId.incrementAndGet();
         setAutoControlsDisabled(true);
         statusLabel.setVisible(true);
         statusLabel.setText(Utility.toUTF(bundle.getString("loading")) + "...");
         statusLabel.setStyle("-fx-text-fill: -fx-green;");
-        new Thread(() -> {
+        Thread autoLocationThread = new Thread(() -> {
             try {
                 City city = LocationService.getCity(IpChecker.getIp());
                 Logger.debug("LocationService.getCity(IP): " + city);
                 Platform.runLater(() -> {
+                    if (requestId != autoLocationRequestId.get()) {
+                        return;
+                    }
+                    setAutoControlsDisabled(false);
                     autoCountry.setText(city.getCountryName());
                     autoCity.setText(city.getEnglishName());
-                    autoLatitude.setText(String.valueOf(city.getLatitude()));
-                    autoLongitude.setText(String.valueOf(city.getLongitude()));
+                    autoLatitude.setText(CoordinatesValidator.formatCoordinate(city.getLatitude()));
+                    autoLongitude.setText(CoordinatesValidator.formatCoordinate(city.getLongitude()));
                     statusLabel.setVisible(false);
-                    onAutoLocationUpdate();
+                    if (currentMode == LocationSelectionMode.AUTO
+                            && locationRoot.getScene() != null
+                            && locationRoot.getScene().getWindow() != null
+                            && locationRoot.getScene().getWindow().isShowing()) {
+                        onAutoLocationUpdate();
+                    }
                 });
             } catch (Exception ex) {
                 Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
                 Platform.runLater(() -> {
+                    if (requestId != autoLocationRequestId.get()) {
+                        return;
+                    }
+                    setAutoControlsDisabled(false);
                     statusLabel.setVisible(true);
                     statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
                     statusLabel.setStyle("-fx-text-fill: -fx-red;");
                 });
-            } finally {
-                Platform.runLater(() -> setAutoControlsDisabled(false));
             }
-        }).start();
+        });
+        autoLocationThread.setDaemon(true);
+        autoLocationThread.start();
     }
 
     private void setAutoControlsDisabled(boolean disabled) {
@@ -379,6 +424,8 @@ public class SelectLocationController implements Initializable {
     private void onSearchLocation() {
         String query = searchQueryField.getText() != null ? searchQueryField.getText().trim() : "";
         if (query.length() < 2) {
+            searchRequestId.incrementAndGet();
+            searchLocationButton.setDisable(false);
             hideSearchResults();
             showSearchStatus(Utility.toUTF(bundle.getString("location.search.minChars")), true);
             return;
@@ -431,8 +478,8 @@ public class SelectLocationController implements Initializable {
         }
         selectedOnlineResult = result;
         searchSelectedPlace.setText(result.getDisplayName());
-        searchLatitude.setText(String.valueOf(result.getLatitude()));
-        searchLongitude.setText(String.valueOf(result.getLongitude()));
+        searchLatitude.setText(CoordinatesValidator.formatCoordinate(result.getLatitude()));
+        searchLongitude.setText(CoordinatesValidator.formatCoordinate(result.getLongitude()));
         hideSearchResults();
 
         onSearchSelectionUpdate();
@@ -440,25 +487,20 @@ public class SelectLocationController implements Initializable {
     }
 
     private void onSearchSelectionUpdate() {
-        if (!isSearchSelectionValid()) {
+        if (selectedOnlineResult == null) {
             return;
         }
         prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.ONLINE_SEARCH);
-        if (selectedOnlineResult != null) {
-            String countryValue = !selectedOnlineResult.getCountryCode().isEmpty()
-                    ? selectedOnlineResult.getCountryCode()
-                    : selectedOnlineResult.getCountryName();
-            String cityValue = !selectedOnlineResult.getCityName().isEmpty()
-                    ? selectedOnlineResult.getCityName()
-                    : selectedOnlineResult.getDisplayName();
-            prayerTimeSettings.setCountry(countryValue);
-            prayerTimeSettings.setCity(cityValue);
-            prayerTimeSettings.setLatitude(selectedOnlineResult.getLatitude());
-            prayerTimeSettings.setLongitude(selectedOnlineResult.getLongitude());
-        } else {
-            prayerTimeSettings.setLatitude(Double.parseDouble(searchLatitude.getText().trim()));
-            prayerTimeSettings.setLongitude(Double.parseDouble(searchLongitude.getText().trim()));
-        }
+        String countryValue = !selectedOnlineResult.getCountryCode().isEmpty()
+                ? selectedOnlineResult.getCountryCode()
+                : selectedOnlineResult.getCountryName();
+        String cityValue = !selectedOnlineResult.getCityName().isEmpty()
+                ? selectedOnlineResult.getCityName()
+                : selectedOnlineResult.getDisplayName();
+        prayerTimeSettings.setCountry(countryValue);
+        prayerTimeSettings.setCity(cityValue);
+        prayerTimeSettings.setLatitude(selectedOnlineResult.getLatitude());
+        prayerTimeSettings.setLongitude(selectedOnlineResult.getLongitude());
         prayerTimeSettings.handleNotifyObservers();
     }
 
@@ -481,7 +523,10 @@ public class SelectLocationController implements Initializable {
 
         double lat = latOpt.getAsDouble();
         double lon = lonOpt.getAsDouble();
-        setCoordinateFieldsText(String.valueOf(lat), String.valueOf(lon));
+        setCoordinateFieldsText(
+                CoordinatesValidator.formatCoordinate(lat),
+                CoordinatesValidator.formatCoordinate(lon)
+        );
         prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.COORDINATES);
         prayerTimeSettings.setLatitude(lat);
         prayerTimeSettings.setLongitude(lon);
@@ -575,8 +620,8 @@ public class SelectLocationController implements Initializable {
         if (countries.getValue() == null || cities.getValue() == null) {
             return;
         }
-        manualLatitude.setText(String.valueOf(cities.getValue().getLatitude()));
-        manualLongitude.setText(String.valueOf(cities.getValue().getLongitude()));
+        manualLatitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLatitude()));
+        manualLongitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLongitude()));
         prayerTimeSettings.setCountry(countries.getValue().getCode());
         prayerTimeSettings.setCity(cities.getValue().getEnglishName());
         prayerTimeSettings.setLatitude(Double.parseDouble(manualLatitude.getText()));
@@ -671,11 +716,7 @@ public class SelectLocationController implements Initializable {
     }
 
     public boolean isSearchSelectionValid() {
-        if (selectedOnlineResult != null) {
-            return true;
-        }
-        return CoordinatesValidator.parseLatitude(searchLatitude.getText()).isPresent()
-                && CoordinatesValidator.parseLongitude(searchLongitude.getText()).isPresent();
+        return selectedOnlineResult != null;
     }
 
     public boolean isAutoDetectionValid() {
