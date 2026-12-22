@@ -14,6 +14,8 @@ public class CoordinatesValidator {
     private static final Pattern DECIMAL_PATTERN = Pattern.compile("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$");
     private static final Pattern PAIR_SPLIT_SEPARATOR = Pattern.compile("\\s*[،;]\\s*|\\s*,\\s+|\\s+,\\s*|\\s+");
     private static final Pattern COMMA_SPLIT_WITH_DOT = Pattern.compile("\\s*,\\s*");
+    private static final Pattern ARABIC_OR_SEMICOLON_SPLIT = Pattern.compile("\\s*[،;]\\s*");
+    private static final Pattern WHITESPACE_SPLIT = Pattern.compile("\\s+");
 
     private CoordinatesValidator() {
     }
@@ -69,27 +71,25 @@ public class CoordinatesValidator {
 
     private static String[] splitPair(String normalized) {
         if (normalized.contains("،") || normalized.contains(";")) {
-            String[] parts = normalized.split("\\s*[،;]\\s*");
-            return parts.length == 2 ? parts : null;
+            return splitByRegex(normalized, ARABIC_OR_SEMICOLON_SPLIT);
         }
         if (normalized.contains(".")) {
-            if (normalized.contains(",")) {
-                String[] parts = COMMA_SPLIT_WITH_DOT.split(normalized);
-                return parts.length == 2 ? parts : null;
-            }
-            String[] parts = normalized.split("\\s+");
-            return parts.length == 2 ? parts : null;
+            Pattern separator = normalized.contains(",") ? COMMA_SPLIT_WITH_DOT : WHITESPACE_SPLIT;
+            return splitByRegex(normalized, separator);
         }
         // No dot present: only split on comma if whitespace is adjacent (to avoid splitting "30,05")
         if (normalized.matches(".*(\\s+,|,\\s+).*")) {
-            String[] parts = PAIR_SPLIT_SEPARATOR.split(normalized);
-            return parts.length == 2 ? parts : null;
+            return splitByRegex(normalized, PAIR_SPLIT_SEPARATOR);
         }
         if (normalized.matches(".*\\s+.*")) {
-            String[] parts = normalized.split("\\s+");
-            return parts.length == 2 ? parts : null;
+            return splitByRegex(normalized, WHITESPACE_SPLIT);
         }
         return null;
+    }
+
+    private static String[] splitByRegex(String text, Pattern pattern) {
+        String[] parts = pattern.split(text);
+        return parts.length == 2 ? parts : null;
     }
 
     private static OptionalDouble parseBoundedCoordinate(String rawValue, double min, double max) {
@@ -125,27 +125,33 @@ public class CoordinatesValidator {
     private static String normalizeBase(String rawValue) {
         StringBuilder sb = new StringBuilder(rawValue.length());
         for (int i = 0; i < rawValue.length(); i++) {
-            char c = rawValue.charAt(i);
-            // Strip bidi and BOM control characters
-            if (c == '\u200E' || c == '\u200F' || c == '\u061C' || c == '\uFEFF') {
-                continue;
-            }
-            // Arabic-Indic digits (U+0660..U+0669)
-            if (c >= '\u0660' && c <= '\u0669') {
-                sb.append((char) ('0' + (c - '\u0660')));
-            } else if (c >= '\u06F0' && c <= '\u06F9') {
-                // Extended Arabic-Indic / Persian digits (U+06F0..U+06F9)
-                sb.append((char) ('0' + (c - '\u06F0')));
-            } else if (c == '\u066B') {
-                // Arabic decimal separator
-                sb.append('.');
-            } else if (c == '\u2212' || c == '\u2013' || c == '\u2014') {
-                // Unicode minus / en-dash / em-dash
-                sb.append('-');
-            } else {
-                sb.append(c);
-            }
+            appendNormalizedChar(sb, rawValue.charAt(i));
         }
         return sb.toString().trim();
+    }
+
+    private static void appendNormalizedChar(StringBuilder sb, char c) {
+        if (isIgnoredBidiOrBomChar(c)) {
+            return;
+        }
+        if (c >= '\u0660' && c <= '\u0669') {
+            // Arabic-Indic digits (U+0660..U+0669)
+            sb.append((char) ('0' + (c - '\u0660')));
+        } else if (c >= '\u06F0' && c <= '\u06F9') {
+            // Extended Arabic-Indic / Persian digits (U+06F0..U+06F9)
+            sb.append((char) ('0' + (c - '\u06F0')));
+        } else if (c == '\u066B') {
+            // Arabic decimal separator
+            sb.append('.');
+        } else if (c == '\u2212' || c == '\u2013' || c == '\u2014') {
+            // Unicode minus / en-dash / em-dash
+            sb.append('-');
+        } else {
+            sb.append(c);
+        }
+    }
+
+    private static boolean isIgnoredBidiOrBomChar(char c) {
+        return c == '\u200E' || c == '\u200F' || c == '\u061C' || c == '\uFEFF';
     }
 }

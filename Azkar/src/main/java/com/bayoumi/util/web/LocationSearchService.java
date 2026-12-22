@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.Function;
 
 public class LocationSearchService {
 
@@ -106,41 +107,47 @@ public class LocationSearchService {
         Set<String> seenKeys = new HashSet<>();
         JSONArray array = new JSONArray(normalized);
         for (int i = 0; i < array.length(); i++) {
-            JSONObject item = array.optJSONObject(i);
-            if (item == null) {
-                continue;
+            OnlineLocationResult candidate = parseNominatimItem(array.optJSONObject(i));
+            if (candidate != null) {
+                addIfUnique(results, seenKeys, candidate);
             }
-            OptionalDouble latOpt = CoordinatesValidator.parseLatitude(item.optString("lat", ""));
-            OptionalDouble lonOpt = CoordinatesValidator.parseLongitude(item.optString("lon", ""));
-            if (!latOpt.isPresent() || !lonOpt.isPresent()) {
-                continue;
-            }
-
-            JSONObject address = item.optJSONObject("address");
-            String rootName = item.optString("name", "").trim();
-            String rawDisplayName = item.optString("display_name", "").trim();
-
-            String cityName = extractNominatimCity(address, rootName, rawDisplayName);
-            String state = address != null ? address.optString("state", "").trim() : "";
-            String countryName = address != null ? address.optString("country", "").trim() : "";
-            String countryCode = address != null ? address.optString("country_code", "").trim().toUpperCase(Locale.US) : "";
-
-            String primary = !rootName.isEmpty() ? rootName : cityName;
-            String displayName = buildDisplayName(primary, state, countryName, rawDisplayName);
-            if (displayName.isEmpty()) {
-                continue;
-            }
-
-            addIfUnique(results, seenKeys, new OnlineLocationResult(
-                    displayName,
-                    cityName,
-                    countryName,
-                    countryCode,
-                    latOpt.getAsDouble(),
-                    lonOpt.getAsDouble()
-            ));
         }
         return results;
+    }
+
+    private static OnlineLocationResult parseNominatimItem(JSONObject item) {
+        if (item == null) {
+            return null;
+        }
+        OptionalDouble latOpt = CoordinatesValidator.parseLatitude(item.optString("lat", ""));
+        OptionalDouble lonOpt = CoordinatesValidator.parseLongitude(item.optString("lon", ""));
+        if (!latOpt.isPresent() || !lonOpt.isPresent()) {
+            return null;
+        }
+
+        JSONObject address = item.optJSONObject("address");
+        String rootName = item.optString("name", "").trim();
+        String rawDisplayName = item.optString("display_name", "").trim();
+
+        String cityName = extractNominatimCity(address, rootName, rawDisplayName);
+        String state = address != null ? address.optString("state", "").trim() : "";
+        String countryName = address != null ? address.optString("country", "").trim() : "";
+        String countryCode = address != null ? address.optString("country_code", "").trim().toUpperCase(Locale.US) : "";
+
+        String primary = !rootName.isEmpty() ? rootName : cityName;
+        String displayName = buildDisplayName(primary, state, countryName, rawDisplayName);
+        if (displayName.isEmpty()) {
+            return null;
+        }
+
+        return new OnlineLocationResult(
+                displayName,
+                cityName,
+                countryName,
+                countryCode,
+                latOpt.getAsDouble(),
+                lonOpt.getAsDouble()
+        );
     }
 
     static List<OnlineLocationResult> parsePhotonResponse(String body) throws Exception {
@@ -161,54 +168,80 @@ public class LocationSearchService {
         List<OnlineLocationResult> results = new ArrayList<>();
         Set<String> seenKeys = new HashSet<>();
         for (int i = 0; i < features.length(); i++) {
-            JSONObject feature = features.optJSONObject(i);
-            if (feature == null) {
-                continue;
+            OnlineLocationResult candidate = parsePhotonFeature(features.optJSONObject(i));
+            if (candidate != null) {
+                addIfUnique(results, seenKeys, candidate);
             }
-            JSONObject geometry = feature.optJSONObject("geometry");
-            JSONArray coords = geometry != null ? geometry.optJSONArray("coordinates") : null;
-            if (coords == null || coords.length() < 2) {
-                continue;
-            }
-            // GeoJSON coordinate order is [longitude, latitude]
-            OptionalDouble lonOpt = parseGeoJsonCoordinate(
-                    coords.opt(0), CoordinatesValidator.MIN_LONGITUDE, CoordinatesValidator.MAX_LONGITUDE, false);
-            OptionalDouble latOpt = parseGeoJsonCoordinate(
-                    coords.opt(1), CoordinatesValidator.MIN_LATITUDE, CoordinatesValidator.MAX_LATITUDE, true);
-            if (!latOpt.isPresent() || !lonOpt.isPresent()) {
-                continue;
-            }
-
-            JSONObject props = feature.optJSONObject("properties");
-            if (props == null) {
-                continue;
-            }
-            String name = props.optString("name", "").trim();
-            String city = props.optString("city", "").trim();
-            String state = props.optString("state", "").trim();
-            String countryName = props.optString("country", "").trim();
-            String countryCode = props.optString("countrycode", "").trim().toUpperCase(Locale.US);
-
-            String cityName = !city.isEmpty() ? city : (!name.isEmpty() ? name : state);
-            String primary = !name.isEmpty() ? name : cityName;
-            String displayName = buildDisplayName(primary, state, countryName, cityName);
-            if (displayName.isEmpty()) {
-                continue;
-            }
-
-            addIfUnique(results, seenKeys, new OnlineLocationResult(
-                    displayName,
-                    cityName,
-                    countryName,
-                    countryCode,
-                    latOpt.getAsDouble(),
-                    lonOpt.getAsDouble()
-            ));
         }
         return results;
     }
 
-    private static OptionalDouble parseGeoJsonCoordinate(Object raw, double min, double max, boolean isLatitude) {
+    private static OnlineLocationResult parsePhotonFeature(JSONObject feature) {
+        if (feature == null) {
+            return null;
+        }
+        JSONObject geometry = feature.optJSONObject("geometry");
+        JSONArray coords = geometry != null ? geometry.optJSONArray("coordinates") : null;
+        if (coords == null || coords.length() < 2) {
+            return null;
+        }
+        // GeoJSON coordinate order is [longitude, latitude]
+        OptionalDouble lonOpt = parseGeoJsonLongitude(coords.opt(0));
+        OptionalDouble latOpt = parseGeoJsonLatitude(coords.opt(1));
+        if (!latOpt.isPresent() || !lonOpt.isPresent()) {
+            return null;
+        }
+
+        JSONObject props = feature.optJSONObject("properties");
+        if (props == null) {
+            return null;
+        }
+        String name = props.optString("name", "").trim();
+        String city = props.optString("city", "").trim();
+        String state = props.optString("state", "").trim();
+        String countryName = props.optString("country", "").trim();
+        String countryCode = props.optString("countrycode", "").trim().toUpperCase(Locale.US);
+
+        String cityName = !city.isEmpty() ? city : (!name.isEmpty() ? name : state);
+        String primary = !name.isEmpty() ? name : cityName;
+        String displayName = buildDisplayName(primary, state, countryName, cityName);
+        if (displayName.isEmpty()) {
+            return null;
+        }
+
+        return new OnlineLocationResult(
+                displayName,
+                cityName,
+                countryName,
+                countryCode,
+                latOpt.getAsDouble(),
+                lonOpt.getAsDouble()
+        );
+    }
+
+    private static OptionalDouble parseGeoJsonLatitude(Object raw) {
+        return parseBoundedDouble(
+                raw,
+                CoordinatesValidator.MIN_LATITUDE,
+                CoordinatesValidator.MAX_LATITUDE,
+                CoordinatesValidator::parseLatitude
+        );
+    }
+
+    private static OptionalDouble parseGeoJsonLongitude(Object raw) {
+        return parseBoundedDouble(
+                raw,
+                CoordinatesValidator.MIN_LONGITUDE,
+                CoordinatesValidator.MAX_LONGITUDE,
+                CoordinatesValidator::parseLongitude
+        );
+    }
+
+    private static OptionalDouble parseBoundedDouble(
+            Object raw,
+            double min,
+            double max,
+            Function<String, OptionalDouble> stringParser) {
         if (raw instanceof Number) {
             double value = ((Number) raw).doubleValue();
             if (!Double.isFinite(value) || value < min || value > max) {
@@ -219,8 +252,7 @@ public class LocationSearchService {
         if (raw == null) {
             return OptionalDouble.empty();
         }
-        String text = String.valueOf(raw);
-        return isLatitude ? CoordinatesValidator.parseLatitude(text) : CoordinatesValidator.parseLongitude(text);
+        return stringParser.apply(String.valueOf(raw));
     }
 
     private static String extractNominatimCity(JSONObject address, String rootName, String rawDisplayName) {
