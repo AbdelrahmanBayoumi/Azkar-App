@@ -8,11 +8,16 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 
@@ -22,13 +27,13 @@ public class KeyValueStoreResourceTest {
     public TemporaryFolder tempFolder = new TemporaryFolder();
 
     private Connection originalConnection;
-    private Connection testConnection;
+    private Connection rawConnection;
     private DatabaseManager originalInstance;
     private boolean swapped;
 
     enum TestKey implements KeyValueDefault {
         ALPHA("alpha", "defaultA"),
-        BETA("beta", "");
+        BETA("beta", "fallbackB");
 
         private final String name;
         private final String defaultValue;
@@ -60,6 +65,46 @@ public class KeyValueStoreResourceTest {
         }
     }
 
+    private static Connection trackingConnection(Connection delegate, AtomicInteger openStatements, AtomicInteger openResultSets) {
+        return (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[]{Connection.class},
+                (proxy, method, args) -> {
+                    Object res = method.invoke(delegate, args);
+                    if ("prepareStatement".equals(method.getName()) && res instanceof PreparedStatement) {
+                        openStatements.incrementAndGet();
+                        PreparedStatement ps = (PreparedStatement) res;
+                        return Proxy.newProxyInstance(
+                                PreparedStatement.class.getClassLoader(),
+                                new Class<?>[]{PreparedStatement.class},
+                                (pProxy, pMethod, pArgs) -> {
+                                    Object pRes = pMethod.invoke(ps, pArgs);
+                                    if ("executeQuery".equals(pMethod.getName()) && pRes instanceof ResultSet) {
+                                        openResultSets.incrementAndGet();
+                                        ResultSet rs = (ResultSet) pRes;
+                                        return Proxy.newProxyInstance(
+                                                ResultSet.class.getClassLoader(),
+                                                new Class<?>[]{ResultSet.class},
+                                                (rProxy, rMethod, rArgs) -> {
+                                                    if ("close".equals(rMethod.getName())) {
+                                                        openResultSets.decrementAndGet();
+                                                    }
+                                                    return rMethod.invoke(rs, rArgs);
+                                                }
+                                        );
+                                    }
+                                    if ("close".equals(pMethod.getName())) {
+                                        openStatements.decrementAndGet();
+                                    }
+                                    return pRes;
+                                }
+                        );
+                    }
+                    return res;
+                }
+        );
+    }
+
     @After
     public void tearDown() throws Exception {
         if (swapped) {
@@ -70,15 +115,18 @@ public class KeyValueStoreResourceTest {
                 originalInstance.con = originalConnection;
             }
         }
-        if (testConnection != null && !testConnection.isClosed()) {
-            testConnection.close();
+        if (rawConnection != null && !rawConnection.isClosed()) {
+            rawConnection.close();
         }
     }
 
     @Test
-    public void keyValueStore_readsWritesAndGetsAllWithoutLeakingCursors() throws Exception {
+    public void keyValueStore_closesAllStatementsAndResultSets() throws Exception {
         File dbFile = new File(tempFolder.getRoot(), "kv_test.db");
-        testConnection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+        rawConnection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+        AtomicInteger openStatements = new AtomicInteger();
+        AtomicInteger openResultSets = new AtomicInteger();
+        Connection tracked = trackingConnection(rawConnection, openStatements, openResultSets);
 
         Field instanceField = DatabaseManager.class.getDeclaredField("databaseManager");
         instanceField.setAccessible(true);
@@ -88,19 +136,36 @@ public class KeyValueStoreResourceTest {
         Constructor<DatabaseManager> ctor = DatabaseManager.class.getDeclaredConstructor();
         ctor.setAccessible(true);
         DatabaseManager fakeManager = ctor.newInstance();
-        fakeManager.con = testConnection;
+        fakeManager.con = tracked;
         instanceField.set(null, fakeManager);
         swapped = true;
 
         TestKeyValueStore store = new TestKeyValueStore();
+        assertEquals(0, openStatements.get());
+        assertEquals(0, openResultSets.get());
+
         assertEquals("defaultA", store.get(TestKey.ALPHA));
-        for (int i = 0; i < 20; i++) {
+        assertEquals(0, openStatements.get());
+        assertEquals(0, openResultSets.get());
+
+        store.set(TestKey.BETA, "");
+        assertEquals("fallbackB", store.get(TestKey.BETA));
+        assertEquals(0, openStatements.get());
+        assertEquals(0, openResultSets.get());
+
+        for (int i = 0; i < 10; i++) {
             store.set(TestKey.ALPHA, "val-" + i);
             assertEquals("val-" + i, store.get(TestKey.ALPHA));
             Map<String, String> all = store.getAll("pref.");
             assertEquals("val-" + i, all.get("pref.alpha"));
             Map<TestKey, String> allValues = store.getAllValues();
             assertEquals("val-" + i, allValues.get(TestKey.ALPHA));
+            assertEquals(0, openStatements.get());
+            assertEquals(0, openResultSets.get());
+        }
+
+        try (Statement stmt = rawConnection.createStatement()) {
+            stmt.execute("DROP TABLE test_kv_store");
         }
     }
 }

@@ -8,6 +8,7 @@ import io.sentry.SentryLevel;
 import java.io.File;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -180,6 +181,15 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     protected Map<String, String> getAll(String keyPrefix) {
+        try {
+            return getAllOrThrow(keyPrefix);
+        } catch (Exception ex) {
+            Logger.error("getAll failed on " + tableName, ex, getClass().getName() + ".getAll()");
+            return new HashMap<>();
+        }
+    }
+
+    protected Map<String, String> getAllOrThrow(String keyPrefix) throws SQLException {
         final Map<String, String> map = new HashMap<>();
         final String sql = "SELECT key,value FROM " + tableName;
         try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
@@ -187,8 +197,6 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             while (rs.next()) {
                 map.put(keyPrefix + rs.getString("key"), rs.getString("value"));
             }
-        } catch (Exception ex) {
-            Logger.error("getAll failed on " + tableName, ex, getClass().getName() + ".getAll()");
         }
         return map;
     }

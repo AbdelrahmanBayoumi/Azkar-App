@@ -4,6 +4,7 @@ import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.KeyValueStore;
 import com.bayoumi.util.Logger;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,10 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
 
     public Map<String, String> getAllWithPrefix() {
         return super.getAll("statistics.");
+    }
+
+    public Map<String, String> getAllWithPrefixOrThrow() throws SQLException {
+        return super.getAllOrThrow("statistics.");
     }
 
     /**
