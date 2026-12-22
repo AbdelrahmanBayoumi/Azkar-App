@@ -20,8 +20,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class TimedAzkarService {
 
@@ -143,14 +146,49 @@ public class TimedAzkarService {
         }
     }
 
-    private static void downloadLatestReleaseFilesSilent(String version) throws Exception {
-        deleteFilesIfExists();
-        for (Language language : Language.values()) {
-            Logger.debug("[TimedAzkarService] Downloading " + language.getLocale() + ".json");
-            WebUtilities.downloadFile("https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + language.getLocale() + ".json"
-                    , Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json", null);
-            Logger.debug("[TimedAzkarService] Downloaded " + language.getLocale() + ".json");
+    interface FileFetchAction {
+        void download(String url, Path target) throws Exception;
+    }
+
+    static void downloadAndReplaceFilesAtomically(String version, Path targetDir, FileFetchAction fetcher) throws Exception {
+        Files.createDirectories(targetDir);
+        final Map<Path, Path> tempToTarget = new LinkedHashMap<>();
+        final ObjectMapper mapper = new ObjectMapper();
+        try {
+            for (Language language : Language.values()) {
+                final String locale = language.getLocale();
+                final Path target = targetDir.resolve(locale + ".json");
+                final Path tempFile = targetDir.resolve(locale + ".json.tmp");
+                tempToTarget.put(tempFile, target);
+
+                final String url = "https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + locale + ".json";
+                Logger.debug("[TimedAzkarService] Downloading " + locale + ".json");
+                fetcher.download(url, tempFile);
+
+                final TimedZekrDTO[] parsed = mapper.readValue(tempFile.toFile(), TimedZekrDTO[].class);
+                if (parsed == null || parsed.length == 0) {
+                    throw new IOException("Downloaded timed azkar file is empty: " + locale + ".json");
+                }
+                Logger.debug("[TimedAzkarService] Downloaded and validated " + locale + ".json");
+            }
+
+            for (Map.Entry<Path, Path> entry : tempToTarget.entrySet()) {
+                Files.move(entry.getKey(), entry.getValue(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            for (Path tempFile : tempToTarget.keySet()) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                }
+            }
         }
+    }
+
+    private static void downloadLatestReleaseFilesSilent(String version) throws Exception {
+        final Path targetDir = Paths.get(Constants.assetsPath, FOLDER_NAME);
+        downloadAndReplaceFilesAtomically(version, targetDir,
+                (url, target) -> WebUtilities.downloadFile(url, target.toString(), null));
     }
 
     private static void scheduleUpdateCheck() {
