@@ -131,8 +131,13 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         // init Spinner Values
         IntegerSpinner.init(azkarPeriod);
         IntegerSpinner.init(azkarPeriod_hour);
-        azkarPeriod.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1));
-        azkarPeriod_hour.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0));
+        SpinnerValueFactory.IntegerSpinnerValueFactory periodFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1);
+        periodFactory.setConverter(IntegerSpinner.createSafeConverter());
+        azkarPeriod.setValueFactory(periodFactory);
+
+        SpinnerValueFactory.IntegerSpinnerValueFactory hourFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0);
+        hourFactory.setConverter(IntegerSpinner.createSafeConverter());
+        azkarPeriod_hour.setValueFactory(hourFactory);
         azkarDuration.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 60, 10, 5));
         azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(
                 ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, parseSpinnerText(azkarPeriod.getEditor().getText(), newValue != null ? newValue : 0))));
@@ -285,9 +290,13 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     }
 
     private void toggleFrequencyBTN(JFXButton b) {
-        azkarPeriod.getValueFactory().setValue(Integer.valueOf(azkarPeriod.getEditor().getText()));
-        azkarPeriod_hour.getValueFactory().setValue(Integer.valueOf(azkarPeriod_hour.getEditor().getText()));
-        if (azkarPeriod.getEditor().getText().equals("0") && azkarPeriod_hour.getEditor().getText().equals("0")) {
+        int periodFallback = azkarPeriod.getValue() != null ? azkarPeriod.getValue() : 0;
+        int hourFallback = azkarPeriod_hour.getValue() != null ? azkarPeriod_hour.getValue() : 0;
+        int minutes = parseSpinnerText(azkarPeriod.getEditor().getText(), periodFallback);
+        int hours = parseSpinnerText(azkarPeriod_hour.getEditor().getText(), hourFallback);
+        azkarPeriod.getValueFactory().setValue(minutes);
+        azkarPeriod_hour.getValueFactory().setValue(hours);
+        if (minutes == 0 && hours == 0) {
             azkarPeriod.getValueFactory().setValue(1);
         }
         // save data
