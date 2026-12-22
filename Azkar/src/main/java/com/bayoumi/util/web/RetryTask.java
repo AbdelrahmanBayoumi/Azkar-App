@@ -62,7 +62,11 @@ public class RetryTask {
             backoff *= 2;
         }
 
-        Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
+        if (lastException == null || NetworkErrorClassifier.isExpectedNetworkError(lastException)) {
+            Logger.warn("[RetryTask] All retry attempts failed: " + threadName, lastException);
+        } else {
+            Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
+        }
         return false;
     }
 
