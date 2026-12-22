@@ -39,7 +39,7 @@ public final class NotificationOwnerManager {
                 ownerStage.show();
                 ownerStage.toBack();
             } catch (RuntimeException e) {
-                ownerStage = null;
+                resetOwner();
                 throw e;
             }
         }

@@ -19,7 +19,6 @@ public class Notification {
             FXMLLoader loader = new FXMLLoader(Notification.class.getResource(Locations.NotificationContent.getName()));
             Parent notificationView = loader.load();
             ((NotificationsControlsFXController) loader.getController()).setData(content.getText(), content.getImage());
-            audio.play();
             final Runnable closeCallback = () -> {
                 Logger.debug("Closing Notification ...");
                 if (audio.isPlaying()) {
@@ -47,10 +46,10 @@ public class Notification {
                             .borderColor(Settings.getInstance().getNotificationSettings().getBorderColor())
                             .hideCloseButton()
                             .show(((NotificationsControlsFXController) loader.getController()).closeButton);
+                    audio.play();
                 } catch (Exception e) {
                     if (isPlatformWindowUnavailable(e)) {
                         NotificationOwnerManager.resetOwner();
-                        closeCallback.run();
                         Logger.warn("Skipping notification: platform window unavailable", e);
                     } else {
                         Logger.error(null, e, Notification.class.getName() + ".create()");
