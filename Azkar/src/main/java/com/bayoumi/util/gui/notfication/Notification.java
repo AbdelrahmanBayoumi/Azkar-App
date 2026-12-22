@@ -48,12 +48,42 @@ public class Notification {
                             .hideCloseButton()
                             .show(((NotificationsControlsFXController) loader.getController()).closeButton);
                 } catch (Exception e) {
-                    Logger.error(null, e, Notification.class.getName() + ".create()");
+                    if (isPlatformWindowUnavailable(e)) {
+                        NotificationOwnerManager.resetOwner();
+                        closeCallback.run();
+                        Logger.warn("Skipping notification: platform window unavailable", e);
+                    } else {
+                        Logger.error(null, e, Notification.class.getName() + ".create()");
+                    }
                 }
             });
         } catch (Exception ex) {
             Logger.error(null, ex, Notification.class.getName() + ".create()");
         }
+    }
+
+    static boolean isPlatformWindowUnavailable(Throwable throwable) {
+        Throwable current = throwable;
+        int depth = 0;
+        while (current != null && depth < 20) {
+            String message = current.getMessage();
+            if (message != null) {
+                if (message.contains("could not create platform window")) {
+                    return true;
+                }
+                if (current instanceof IllegalStateException
+                        && message.contains("The window has already been closed")) {
+                    return true;
+                }
+            }
+            Throwable next = current.getCause();
+            if (next == current) {
+                break;
+            }
+            current = next;
+            depth++;
+        }
+        return false;
     }
 
 }
