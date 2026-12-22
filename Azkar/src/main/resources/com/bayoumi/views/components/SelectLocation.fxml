@@ -5,52 +5,96 @@
 <?import com.jfoenix.controls.JFXTextField?>
 <?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
 <?import java.lang.String?>
-<?import java.net.URL?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.control.ListView?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<VBox alignment="CENTER" spacing="15.0" style="-fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.1), 10, 0, 0, 0); -fx-background-color: -fx-secondary-text; -fx-background-radius: 30 30 20 20;" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.components.SelectLocationController">
+<VBox alignment="CENTER" spacing="18.0" style="-fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.1), 10, 0, 0, 0); -fx-background-color: -fx-secondary-text; -fx-background-radius: 30 30 20 20;" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.bayoumi.controllers.components.SelectLocationController">
    <padding>
       <Insets bottom="20.0" />
    </padding>
    <children>
-      <HBox nodeOrientation="RIGHT_TO_LEFT" style="-fx-background-radius: 30 30 0 0;">
+      <HBox nodeOrientation="RIGHT_TO_LEFT" style="-fx-background-radius: 30 30 0 0;" styleClass="location-tab-bar">
          <children>
-            <JFXButton fx:id="autoSelectButton" focusTraversable="false" maxWidth="1.7976931348623157E308" onAction="#autoSelect" style="-fx-background-radius: 30 0 0 0;" text="اختيار تلقائي" HBox.hgrow="ALWAYS">
+            <JFXButton fx:id="autoSelectButton" contentDisplay="RIGHT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#autoSelect" style="-fx-background-radius: 30 0 0 0;" text="تلقائي" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontAwesomeIconView glyphName="CROSSHAIRS" size="14" />
+               </graphic>
                <font>
-                  <Font name="System Bold" size="15.0" />
+                  <Font name="System Bold" size="14.0" />
                </font>
                <styleClass>
                   <String fx:value="font-text-bold" />
-                  <String fx:value="_15" />
+                  <String fx:value="_14" />
                   <String fx:value="transparent-button" />
+                  <String fx:value="location-tab-btn" />
                </styleClass>
                <padding>
-                  <Insets bottom="7.0" left="7.0" right="7.0" top="7.0" />
+                  <Insets bottom="9.0" left="6.0" right="6.0" top="9.0" />
                </padding>
             </JFXButton>
-            <JFXButton fx:id="manualSelectButton" focusTraversable="false" layoutX="10.0" layoutY="10.0" maxWidth="1.7976931348623157E308" style="-fx-background-radius: 0 30 0 0;" text="اختيار يدوي" HBox.hgrow="ALWAYS" onAction="#manualSelect">
+            <JFXButton fx:id="searchSelectButton" contentDisplay="RIGHT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#searchSelect" style="-fx-background-radius: 0;" text="بحث" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontAwesomeIconView glyphName="SEARCH" size="14" />
+               </graphic>
                <font>
-                  <Font name="System Bold" size="15.0" />
+                  <Font name="System Bold" size="14.0" />
                </font>
                <styleClass>
                   <String fx:value="font-text-bold" />
-                  <String fx:value="_15" />
+                  <String fx:value="_14" />
                   <String fx:value="transparent-button" />
+                  <String fx:value="location-tab-btn" />
                </styleClass>
                <padding>
-                  <Insets bottom="7.0" left="7.0" right="7.0" top="7.0" />
+                  <Insets bottom="9.0" left="6.0" right="6.0" top="9.0" />
+               </padding>
+            </JFXButton>
+            <JFXButton fx:id="manualSelectButton" contentDisplay="RIGHT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#manualSelect" style="-fx-background-radius: 0;" text="القائمة" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontAwesomeIconView glyphName="GLOBE" size="14" />
+               </graphic>
+               <font>
+                  <Font name="System Bold" size="14.0" />
+               </font>
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_14" />
+                  <String fx:value="transparent-button" />
+                  <String fx:value="location-tab-btn" />
+               </styleClass>
+               <padding>
+                  <Insets bottom="9.0" left="6.0" right="6.0" top="9.0" />
+               </padding>
+            </JFXButton>
+            <JFXButton fx:id="coordinatesSelectButton" contentDisplay="RIGHT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#coordinatesSelect" style="-fx-background-radius: 0 30 0 0;" text="إحداثيات" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontAwesomeIconView glyphName="COMPASS" size="14" />
+               </graphic>
+               <font>
+                  <Font name="System Bold" size="14.0" />
+               </font>
+               <styleClass>
+                  <String fx:value="font-text-bold" />
+                  <String fx:value="_14" />
+                  <String fx:value="transparent-button" />
+                  <String fx:value="location-tab-btn" />
+               </styleClass>
+               <padding>
+                  <Insets bottom="9.0" left="6.0" right="6.0" top="9.0" />
                </padding>
             </JFXButton>
          </children>
       </HBox>
-      <AnchorPane>
+      <VBox>
+         <padding>
+            <Insets left="20.0" right="20.0" />
+         </padding>
          <children>
-            <VBox fx:id="manualContainer" alignment="TOP_CENTER" layoutX="10.0" layoutY="10.0" spacing="20.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+            <VBox fx:id="manualContainer" alignment="TOP_CENTER" spacing="20.0">
                <children>
                   <Label fx:id="enterCountryAndCity" text="ادخل الدولة والمدينة">
                      <styleClass>
@@ -96,7 +140,10 @@
                   </HBox>
                </children>
             </VBox>
-            <VBox fx:id="autoContainer" alignment="TOP_CENTER" spacing="30.0" visible="false" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+            <VBox fx:id="autoContainer" alignment="TOP_CENTER" managed="false" spacing="30.0" visible="false">
+               <padding>
+                  <Insets top="10.0" />
+               </padding>
                <children>
                   <HBox alignment="CENTER" maxHeight="1.7976931348623157E308" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0" VBox.vgrow="ALWAYS">
                      <children>
@@ -116,7 +163,7 @@
                         </JFXTextField>
                      </children>
                   </HBox>
-                  <HBox alignment="CENTER" layoutX="10.0" layoutY="128.0" maxHeight="1.7976931348623157E308" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0" VBox.vgrow="ALWAYS">
+                  <HBox alignment="CENTER" maxHeight="1.7976931348623157E308" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0" VBox.vgrow="ALWAYS">
                      <children>
                         <JFXTextField fx:id="autoLongitude" editable="false" labelFloat="true" promptText="خط الطول" HBox.hgrow="ALWAYS">
                            <styleClass>
@@ -135,9 +182,6 @@
                      </children>
                   </HBox>
                   <HBox alignment="CENTER_RIGHT">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
                      <children>
                         <Label fx:id="statusLabel" maxWidth="1.7976931348623157E308" style="-fx-text-fill: green;" text="جاري التحميل..." wrapText="true" HBox.hgrow="ALWAYS">
                            <styleClass>
@@ -158,17 +202,139 @@
                      </children>
                   </HBox>
                </children>
-               <padding>
-                  <Insets top="10.0" />
-               </padding>
+            </VBox>
+            <VBox fx:id="searchContainer" alignment="TOP_CENTER" managed="false" spacing="14.0" visible="false">
+               <children>
+                  <Label fx:id="searchTitleLabel" text="ابحث عن مدينتك أو منطقتك (يتطلب إنترنت)" wrapText="true">
+                     <styleClass>
+                        <String fx:value="_16" />
+                        <String fx:value="font-text-bold" />
+                     </styleClass>
+                  </Label>
+                  <HBox fx:id="searchInputRow" alignment="CENTER" spacing="12.0">
+                     <children>
+                        <JFXTextField fx:id="searchQueryField" onAction="#onSearchLocation" promptText="مثال: الإسكندرية، مصر" HBox.hgrow="ALWAYS">
+                           <styleClass>
+                              <String fx:value="text-field-normal" />
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_16" />
+                           </styleClass>
+                        </JFXTextField>
+                        <JFXButton fx:id="searchLocationButton" contentDisplay="RIGHT" graphicTextGap="8.0" minWidth="-Infinity" onAction="#onSearchLocation" text="بحث">
+                           <graphic>
+                              <FontAwesomeIconView glyphName="SEARCH" size="15" />
+                           </graphic>
+                           <styleClass>
+                              <String fx:value="primary-button" />
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_15" />
+                           </styleClass>
+                           <padding>
+                              <Insets bottom="7.0" left="14.0" right="14.0" top="7.0" />
+                           </padding>
+                        </JFXButton>
+                     </children>
+                  </HBox>
+                  <Label fx:id="searchStatusLabel" managed="false" maxWidth="1.7976931348623157E308" visible="false" wrapText="true">
+                     <styleClass>
+                        <String fx:value="font-text-bold" />
+                        <String fx:value="_14" />
+                     </styleClass>
+                  </Label>
+                  <ListView fx:id="searchResultsList" managed="false" maxHeight="185.0" prefHeight="165.0" styleClass="location-search-list" visible="false" />
+                  <VBox fx:id="searchSelectedBox" spacing="18.0">
+                     <padding>
+                        <Insets top="6.0" />
+                     </padding>
+                     <children>
+                        <JFXTextField fx:id="searchSelectedPlace" editable="false" labelFloat="true" promptText="الموقع المختار">
+                           <styleClass>
+                              <String fx:value="text-field-normal" />
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_16" />
+                           </styleClass>
+                        </JFXTextField>
+                        <HBox alignment="CENTER" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0">
+                           <children>
+                              <JFXTextField fx:id="searchLongitude" editable="false" labelFloat="true" promptText="خط الطول" HBox.hgrow="ALWAYS">
+                                 <styleClass>
+                                    <String fx:value="text-field-normal" />
+                                    <String fx:value="font-text-medium" />
+                                    <String fx:value="_16" />
+                                 </styleClass>
+                              </JFXTextField>
+                              <JFXTextField fx:id="searchLatitude" editable="false" labelFloat="true" promptText="خط العرض" HBox.hgrow="ALWAYS">
+                                 <styleClass>
+                                    <String fx:value="text-field-normal" />
+                                    <String fx:value="font-text-medium" />
+                                    <String fx:value="_16" />
+                                 </styleClass>
+                              </JFXTextField>
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+               </children>
+            </VBox>
+            <VBox fx:id="coordinatesContainer" alignment="TOP_CENTER" managed="false" spacing="18.0" visible="false">
+               <children>
+                  <Label fx:id="coordinatesTitleLabel" text="أدخل خط العرض وخط الطول مباشرة" wrapText="true">
+                     <styleClass>
+                        <String fx:value="_16" />
+                        <String fx:value="font-text-bold" />
+                     </styleClass>
+                  </Label>
+                  <HBox alignment="CENTER" nodeOrientation="RIGHT_TO_LEFT" spacing="20.0">
+                     <children>
+                        <JFXTextField fx:id="customLatitude" labelFloat="true" onAction="#onApplyCustomCoordinates" promptText="خط العرض" HBox.hgrow="ALWAYS">
+                           <styleClass>
+                              <String fx:value="text-field-normal" />
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_17" />
+                           </styleClass>
+                        </JFXTextField>
+                        <JFXTextField fx:id="customLongitude" labelFloat="true" onAction="#onApplyCustomCoordinates" promptText="خط الطول" HBox.hgrow="ALWAYS">
+                           <styleClass>
+                              <String fx:value="text-field-normal" />
+                              <String fx:value="font-text-medium" />
+                              <String fx:value="_17" />
+                           </styleClass>
+                        </JFXTextField>
+                     </children>
+                  </HBox>
+                  <Label fx:id="coordinatesHintLabel" maxWidth="1.7976931348623157E308" text="يمكنك لصق الإحداثيات مباشرة من خرائط جوجل (مثال: 30.0444, 31.2357)" wrapText="true">
+                     <styleClass>
+                        <String fx:value="location-hint-label" />
+                        <String fx:value="font-text-medium" />
+                        <String fx:value="_13" />
+                     </styleClass>
+                  </Label>
+                  <HBox fx:id="coordinatesActionRow" alignment="CENTER_RIGHT" spacing="12.0">
+                     <children>
+                        <Label fx:id="coordinatesStatusLabel" maxWidth="1.7976931348623157E308" visible="false" wrapText="true" HBox.hgrow="ALWAYS">
+                           <styleClass>
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_14" />
+                           </styleClass>
+                        </Label>
+                        <JFXButton fx:id="applyCoordinatesButton" contentDisplay="RIGHT" graphicTextGap="8.0" minWidth="-Infinity" onAction="#onApplyCustomCoordinates" text="تطبيق">
+                           <graphic>
+                              <FontAwesomeIconView glyphName="CHECK" size="15" />
+                           </graphic>
+                           <styleClass>
+                              <String fx:value="primary-button" />
+                              <String fx:value="font-text-bold" />
+                              <String fx:value="_15" />
+                           </styleClass>
+                           <padding>
+                              <Insets bottom="7.0" left="14.0" right="14.0" top="7.0" />
+                           </padding>
+                        </JFXButton>
+                     </children>
+                  </HBox>
+               </children>
             </VBox>
          </children>
-         <VBox.margin>
-            <Insets />
-         </VBox.margin>
-         <padding>
-            <Insets left="20.0" right="20.0" />
-         </padding>
-      </AnchorPane>
+      </VBox>
    </children>
 </VBox>

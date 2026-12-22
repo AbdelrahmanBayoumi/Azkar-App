@@ -759,3 +759,79 @@ ProgressIndicator .spinner {
     -fx-background-color: rgba(255, 255, 255, 0.22);
     -fx-border-color: rgba(255, 255, 255, 0.38);
 }
+
+/* ============ Location Selection ============ */
+.location-tab-bar {
+    -fx-border-color: rgba(128, 128, 128, 0.2);
+    -fx-border-width: 0 0 1 0;
+}
+
+.location-tab-btn:hover {
+    -fx-background-color: rgba(128, 128, 128, 0.12);
+}
+
+.location-tab-btn.primary-button {
+    -fx-background-color: linear-gradient(-fx-primary-light, -fx-primary);
+    -fx-text-fill: -fx-light-text;
+}
+
+.location-tab-btn.primary-button .glyph-icon {
+    -fx-fill: -fx-light-text;
+}
+
+.location-tab-btn.primary-button:hover {
+    -fx-background-color: derive(-fx-primary, -10%);
+}
+
+.location-search-list {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(128, 128, 128, 0.28);
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 4;
+}
+
+.location-search-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 7 10 7 10;
+    -fx-text-fill: -fx-primary-text;
+    -fx-cursor: hand;
+}
+
+.location-search-list .list-cell:filled .label {
+    -fx-text-fill: -fx-primary-text;
+}
+
+.location-search-list .list-cell:filled .location-search-sub {
+    -fx-text-fill: -fx-primary-text;
+    -fx-opacity: 0.65;
+}
+
+.location-search-list .list-cell:filled:hover {
+    -fx-background-color: -fx-primary-light;
+}
+
+.location-search-list .list-cell:filled:hover .label,
+.location-search-list .list-cell:filled:hover .location-search-sub {
+    -fx-text-fill: white;
+    -fx-opacity: 1.0;
+}
+
+.location-search-list .list-cell:filled:selected,
+.location-search-list .list-cell:filled:selected:hover {
+    -fx-background-color: -fx-primary;
+}
+
+.location-search-list .list-cell:filled:selected .label,
+.location-search-list .list-cell:filled:selected .location-search-sub,
+.location-search-list .list-cell:filled:selected:hover .label,
+.location-search-list .list-cell:filled:selected:hover .location-search-sub {
+    -fx-text-fill: white;
+    -fx-opacity: 1.0;
+}
+
+.location-hint-label {
+    -fx-text-fill: -fx-primary-text;
+    -fx-opacity: 0.72;
+}

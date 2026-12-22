@@ -1,6 +1,7 @@
 package com.bayoumi.models.settings;
 
 import com.bayoumi.models.Muezzin;
+import com.bayoumi.models.location.LocationSelectionMode;
 import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.preferences.Preferences;
 import com.bayoumi.storage.preferences.PreferencesType;
@@ -22,6 +23,7 @@ public class PrayerTimeSettings extends Observable {
     private double longitude;
     private String adhanAudio;
     private boolean isManualLocationSelected;
+    private LocationSelectionMode locationSelectionMode;
     private int fajrAdjustment;
     private int sunriseAdjustment;
     private int dhuhrAdjustment;
@@ -45,6 +47,10 @@ public class PrayerTimeSettings extends Observable {
         this.longitude = Preferences.getInstance().getDouble(PreferencesType.LONGITUDE);
         this.adhanAudio = Preferences.getInstance().get(PreferencesType.ADHAN_AUDIO);
         this.isManualLocationSelected = Preferences.getInstance().getBoolean(PreferencesType.IS_MANUAL_LOCATION_SELECTED);
+        this.locationSelectionMode = LocationSelectionMode.fromPreference(
+                Preferences.getInstance().get(PreferencesType.LOCATION_SELECTION_MODE),
+                this.isManualLocationSelected
+        );
         this.fajrAdjustment = Preferences.getInstance().getInt(PreferencesType.FAJR_ADJUSTMENT);
         this.sunriseAdjustment = Preferences.getInstance().getInt(PreferencesType.SUNRISE_ADJUSTMENT);
         this.dhuhrAdjustment = Preferences.getInstance().getInt(PreferencesType.DHUHR_ADJUSTMENT);
@@ -172,6 +178,27 @@ public class PrayerTimeSettings extends Observable {
         isManualLocationSelected = manualLocationSelected;
         // 2. save value to DB
         Preferences.getInstance().set(PreferencesType.IS_MANUAL_LOCATION_SELECTED, manualLocationSelected + "");
+        // 3. keep locationSelectionMode in sync
+        if (!manualLocationSelected) {
+            this.locationSelectionMode = LocationSelectionMode.AUTO;
+            Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, LocationSelectionMode.AUTO.name());
+        } else if (this.locationSelectionMode == null || this.locationSelectionMode == LocationSelectionMode.AUTO) {
+            this.locationSelectionMode = LocationSelectionMode.CITY_LIST;
+            Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, LocationSelectionMode.CITY_LIST.name());
+        }
+    }
+
+    public LocationSelectionMode getLocationSelectionMode() {
+        return locationSelectionMode != null ? locationSelectionMode : LocationSelectionMode.CITY_LIST;
+    }
+
+    public void setLocationSelectionMode(LocationSelectionMode mode) {
+        LocationSelectionMode resolved = mode != null ? mode : LocationSelectionMode.CITY_LIST;
+        this.locationSelectionMode = resolved;
+        Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, resolved.name());
+        boolean manualFlag = resolved.isManualFlag();
+        this.isManualLocationSelected = manualFlag;
+        Preferences.getInstance().set(PreferencesType.IS_MANUAL_LOCATION_SELECTED, manualFlag + "");
     }
 
     public int getFajrAdjustment() {
@@ -246,6 +273,7 @@ public class PrayerTimeSettings extends Observable {
                 ", longitude=" + longitude +
                 ", adhanAudio='" + adhanAudio + '\'' +
                 ", isManualLocationSelected=" + isManualLocationSelected +
+                ", locationSelectionMode=" + locationSelectionMode +
                 ", fajrAdjustment=" + fajrAdjustment +
                 ", sunriseAdjustment=" + sunriseAdjustment +
                 ", asrAdjustment=" + asrAdjustment +
