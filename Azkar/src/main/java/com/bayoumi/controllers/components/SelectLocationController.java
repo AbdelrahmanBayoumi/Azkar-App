@@ -48,6 +48,7 @@ public class SelectLocationController implements Initializable {
     private final AtomicLong searchRequestId = new AtomicLong(0);
     private final AtomicLong autoLocationRequestId = new AtomicLong(0);
     private boolean updatingCoordinateFields = false;
+    private boolean coordinatesDirty = false;
     private OnlineLocationResult selectedOnlineResult;
 
     @FXML
@@ -87,10 +88,7 @@ public class SelectLocationController implements Initializable {
         initAutoFields(savedMode);
         initSearchFields(savedMode);
         initCountriesAndCities();
-        setCoordinateFieldsText(
-                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLatitude()),
-                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLongitude())
-        );
+        syncCustomCoordinateFieldsFromSettings();
         showModeContainer(savedMode);
     }
 
@@ -302,6 +300,7 @@ public class SelectLocationController implements Initializable {
         if (updatingCoordinateFields) {
             return;
         }
+        coordinatesDirty = true;
         coordinatesStatusLabel.setVisible(false);
         Optional<double[]> pair = CoordinatesValidator.parseCoordinatePair(newVal);
         if (pair.isPresent()) {
@@ -311,6 +310,14 @@ public class SelectLocationController implements Initializable {
                     CoordinatesValidator.formatCoordinate(values[1])
             ));
         }
+    }
+
+    private void syncCustomCoordinateFieldsFromSettings() {
+        setCoordinateFieldsText(
+                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLatitude()),
+                CoordinatesValidator.formatCoordinate(prayerTimeSettings.getLongitude())
+        );
+        coordinatesDirty = false;
     }
 
     private void setCoordinateFieldsText(String latText, String lonText) {
@@ -519,6 +526,7 @@ public class SelectLocationController implements Initializable {
         prayerTimeSettings.setCity(cityValue);
         prayerTimeSettings.setLatitude(selectedOnlineResult.getLatitude());
         prayerTimeSettings.setLongitude(selectedOnlineResult.getLongitude());
+        syncCustomCoordinateFieldsFromSettings();
         prayerTimeSettings.handleNotifyObservers();
     }
 
@@ -556,6 +564,7 @@ public class SelectLocationController implements Initializable {
         prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.COORDINATES);
         prayerTimeSettings.setLatitude(lat);
         prayerTimeSettings.setLongitude(lon);
+        coordinatesDirty = false;
         prayerTimeSettings.handleNotifyObservers();
         return true;
     }
@@ -604,6 +613,10 @@ public class SelectLocationController implements Initializable {
         setContainerVisible(manualContainer, currentMode == LocationSelectionMode.CITY_LIST);
         setContainerVisible(coordinatesContainer, currentMode == LocationSelectionMode.COORDINATES);
 
+        if (currentMode == LocationSelectionMode.COORDINATES && !coordinatesDirty) {
+            syncCustomCoordinateFieldsFromSettings();
+        }
+
         toggleSelectButtonStyle(getButtonForMode(currentMode));
     }
 
@@ -632,7 +645,6 @@ public class SelectLocationController implements Initializable {
                 }
                 break;
             case COORDINATES:
-                applyCustomCoordinatesSilently();
                 break;
             case CITY_LIST:
             default:
@@ -648,16 +660,17 @@ public class SelectLocationController implements Initializable {
 
     @FXML
     private void onManualLocationUpdate() {
-        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.CITY_LIST);
         if (countries.getValue() == null || cities.getValue() == null) {
             return;
         }
+        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.CITY_LIST);
         manualLatitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLatitude()));
         manualLongitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLongitude()));
         prayerTimeSettings.setCountry(countries.getValue().getCode());
         prayerTimeSettings.setCity(cities.getValue().getEnglishName());
         prayerTimeSettings.setLatitude(Double.parseDouble(manualLatitude.getText()));
         prayerTimeSettings.setLongitude(Double.parseDouble(manualLongitude.getText()));
+        syncCustomCoordinateFieldsFromSettings();
         prayerTimeSettings.handleNotifyObservers();
     }
 
@@ -670,6 +683,7 @@ public class SelectLocationController implements Initializable {
         prayerTimeSettings.setCity(autoCity.getText());
         prayerTimeSettings.setLatitude(Double.parseDouble(autoLatitude.getText()));
         prayerTimeSettings.setLongitude(Double.parseDouble(autoLongitude.getText()));
+        syncCustomCoordinateFieldsFromSettings();
         prayerTimeSettings.handleNotifyObservers();
     }
 
@@ -699,7 +713,7 @@ public class SelectLocationController implements Initializable {
     }
 
     public void commitPendingChangesIfValid() {
-        if (currentMode == LocationSelectionMode.COORDINATES) {
+        if (currentMode == LocationSelectionMode.COORDINATES && coordinatesDirty) {
             applyCustomCoordinatesSilently();
         }
     }
