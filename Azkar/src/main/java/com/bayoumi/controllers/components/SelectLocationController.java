@@ -208,7 +208,9 @@ public class SelectLocationController implements Initializable {
                     autoLatitude.setText(String.valueOf(city.getLatitude()));
                     autoLongitude.setText(String.valueOf(city.getLongitude()));
                     statusLabel.setVisible(false);
-                    onAutoLocationUpdate();
+                    if (selectedButton == autoSelectButton) {
+                        onAutoLocationUpdate();
+                    }
                 });
             } catch (Exception ex) {
                 Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
@@ -265,10 +267,10 @@ public class SelectLocationController implements Initializable {
 
     @FXML
     private void onManualLocationUpdate() {
-        prayerTimeSettings.setManualLocationSelected(true);
         if (!hasValidManualSelection(countries.getValue(), cities.getValue())) {
             return;
         }
+        prayerTimeSettings.setManualLocationSelected(true);
         manualLatitude.setText(String.valueOf(cities.getValue().getLatitude()));
         manualLongitude.setText(String.valueOf(cities.getValue().getLongitude()));
         prayerTimeSettings.setCountry(countries.getValue().getCode());
