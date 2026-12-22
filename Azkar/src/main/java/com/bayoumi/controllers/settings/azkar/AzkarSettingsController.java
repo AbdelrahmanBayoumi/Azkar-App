@@ -134,10 +134,14 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         azkarPeriod.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1));
         azkarPeriod_hour.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0));
         azkarDuration.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 60, 10, 5));
-        azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
-        azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
-        azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
-        azkarPeriod_hour.setOnKeyReleased(event -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
+        azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(
+                ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, parseSpinnerText(azkarPeriod.getEditor().getText(), newValue != null ? newValue : 0))));
+        azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(
+                ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, parseSpinnerText(azkarPeriod_hour.getEditor().getText(), newValue != null ? newValue : 0))));
+        azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(
+                ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, parseSpinnerText(azkarPeriod.getEditor().getText(), azkarPeriod.getValue() != null ? azkarPeriod.getValue() : 0))));
+        azkarPeriod_hour.setOnKeyReleased(event -> hourPlurality.setText(
+                ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, parseSpinnerText(azkarPeriod_hour.getEditor().getText(), azkarPeriod_hour.getValue() != null ? azkarPeriod_hour.getValue() : 0))));
         morningAzkarTimeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 120, 30, 10));
         nightAzkarTimeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 120, 30, 10));
 
@@ -203,6 +207,21 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         currentFrequency.getStyleClass().add("frequency-btn-selected");
 
         ScrollHandler.init(root, scrollPane, 3);
+    }
+
+    static int parseSpinnerText(String text, int fallback) {
+        if (text == null) {
+            return fallback;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(trimmed);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     @FXML
