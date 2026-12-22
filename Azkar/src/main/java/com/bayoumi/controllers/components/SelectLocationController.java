@@ -23,11 +23,11 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -70,9 +70,7 @@ public class SelectLocationController implements Initializable {
     private ComboBoxAutoComplete<City> cityComboBoxAutoComplete;
     private ComboBoxAutoComplete<Country> countryComboBoxAutoComplete;
     @FXML
-    private VBox manualContainer, autoContainer, searchContainer, coordinatesContainer;
-    @FXML
-    private HBox searchInputRow, coordinatesActionRow;
+    private VBox locationRoot, manualContainer, autoContainer, searchContainer, coordinatesContainer;
     @FXML
     private ListView<OnlineLocationResult> searchResultsList;
 
@@ -119,8 +117,7 @@ public class SelectLocationController implements Initializable {
     private void updateBundle(ResourceBundle bundle) {
         this.bundle = bundle;
         NodeOrientation orientation = NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir")));
-        searchInputRow.setNodeOrientation(orientation);
-        coordinatesActionRow.setNodeOrientation(orientation);
+        locationRoot.setNodeOrientation(orientation);
 
         countries.setPromptText(Utility.toUTF(bundle.getString("country")));
         cities.setPromptText(Utility.toUTF(bundle.getString("city")));
@@ -214,9 +211,11 @@ public class SelectLocationController implements Initializable {
             private final VBox content = new VBox(2, titleLabel, coordsLabel);
 
             {
+                content.setAlignment(Pos.CENTER_LEFT);
                 titleLabel.getStyleClass().addAll("font-text-bold", "_14");
                 titleLabel.setWrapText(true);
                 coordsLabel.getStyleClass().addAll("font-text-medium", "_11", "location-search-sub");
+                coordsLabel.setNodeOrientation(NodeOrientation.LEFT_TO_RIGHT);
                 setOnMouseClicked(event -> {
                     if (!isEmpty() && getItem() != null) {
                         selectOnlineResult(getItem());
