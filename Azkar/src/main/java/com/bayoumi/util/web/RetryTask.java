@@ -61,7 +61,9 @@ public class RetryTask {
             long sleepMs = backoff;
             if (jitter) {
                 long delta = backoff / 5;
-                sleepMs += ThreadLocalRandom.current().nextLong(-delta, delta);
+                if (delta > 0) {
+                    sleepMs += ThreadLocalRandom.current().nextLong(-delta, delta);
+                }
             }
 
             try {
