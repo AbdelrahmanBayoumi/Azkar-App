@@ -1,5 +1,6 @@
 package com.bayoumi.util.web;
 
+import com.bayoumi.models.Query;
 import com.bayoumi.models.location.City;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.file.FileUtils;
@@ -35,7 +36,11 @@ public class LocationService {
     }
 
     public static City getCityWithIp2location(final String IP) throws Exception {
-        JSONObject jsonRoot = WebUtilities.getJsonResponse("https://api.ip2location.io/?key=" + getIp2locationAPIKEY() + "&ip=" + IP);
+        JSONObject jsonRoot = WebUtilities.getJsonResponse(
+                "https://api.ip2location.io/",
+                new Query("key", getIp2locationAPIKEY()),
+                new Query("ip", IP)
+        );
         Logger.debug("jsonRoot: " + jsonRoot);
         if (!jsonRoot.isEmpty()) {
             TimeZone tz = TimeZone.getTimeZone(ZoneOffset.of(jsonRoot.getString("time_zone")));
@@ -48,7 +53,7 @@ public class LocationService {
                     (tz.toZoneId().getRules().getStandardOffset(Instant.now()).getTotalSeconds() / 3600.0)
             );
         } else {
-            throw new Exception("Error in fetching city data, " + "https://api.ip2location.io/?key=" + getIp2locationAPIKEY() + "&ip=" + IP);
+            throw new Exception("Error in fetching city data from https://api.ip2location.io/");
         }
     }
 
@@ -63,7 +68,7 @@ public class LocationService {
                 if (isNetworkFailure(e2)) {
                     Logger.warn("IP2Location fallback failed due to network error", e2);
                 } else {
-                    Logger.error("IP2Location failed: " + e2.getMessage(), e2, LocationService.class.getName() + ".getCity()");
+                    Logger.warn("IP2Location fallback failed: " + e2.getMessage(), e2);
                 }
                 throw new Exception(categorizeError(e2), e2);
             }

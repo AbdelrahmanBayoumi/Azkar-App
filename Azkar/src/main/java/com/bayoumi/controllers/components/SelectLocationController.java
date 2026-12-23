@@ -221,12 +221,15 @@ public class SelectLocationController implements Initializable {
                     statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
                     statusLabel.setStyle("-fx-text-fill: red");
                 });
+            } finally {
+                Platform.runLater(() -> {
+                    countries.setDisable(false);
+                    cities.setDisable(false);
+                    manualLatitude.setDisable(false);
+                    manualLongitude.setDisable(false);
+                    autoLocationButton.setDisable(false);
+                });
             }
-            countries.setDisable(false);
-            cities.setDisable(false);
-            manualLatitude.setDisable(false);
-            manualLongitude.setDisable(false);
-            autoLocationButton.setDisable(false);
         }).start();
     }
 
