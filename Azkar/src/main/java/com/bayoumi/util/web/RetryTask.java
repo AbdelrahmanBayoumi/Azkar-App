@@ -3,6 +3,7 @@ package com.bayoumi.util.web;
 import com.bayoumi.util.Logger;
 
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -29,6 +30,16 @@ public class RetryTask {
      * @return true if action eventually succeeds, false otherwise
      */
     public boolean execute() {
+        return execute(lastException -> {
+            if (shouldLogAsWarning(lastException)) {
+                Logger.warn("[RetryTask] All retry attempts failed: " + threadName, lastException);
+            } else {
+                Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
+            }
+        });
+    }
+
+    boolean execute(Consumer<Throwable> onExhausted) {
         long backoff = initialBackoffMs;
         Exception lastException = null;
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
@@ -37,6 +48,7 @@ public class RetryTask {
                 if (action.get()) {
                     return true;
                 }
+                lastException = null;
             } catch (Exception e) {
                 lastException = e;
                 Logger.debug(String.format("[RetryTask-%s] Exception on attempt %d: %s", threadName, attempt, e.getMessage()));
@@ -62,11 +74,7 @@ public class RetryTask {
             backoff *= 2;
         }
 
-        if (shouldLogAsWarning(lastException)) {
-            Logger.warn("[RetryTask] All retry attempts failed: " + threadName, lastException);
-        } else {
-            Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
-        }
+        onExhausted.accept(lastException);
         return false;
     }
 
