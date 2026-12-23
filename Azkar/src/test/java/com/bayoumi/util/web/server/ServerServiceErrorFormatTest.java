@@ -73,4 +73,14 @@ public class ServerServiceErrorFormatTest {
         assertTrue(formatted.contains("..."));
         assertTrue(formatted.length() < 340);
     }
+
+    @Test
+    public void formatApiError_includesParsingErrorWhenBodyNull() {
+        UnirestParsingException parseError = new UnirestParsingException("<html>error</html>", new RuntimeException("Invalid JSON"));
+        HttpResponse<JsonNode> res = mockResponse(500, "Internal Server Error", null, parseError);
+        assertEquals(
+                "HTTP 500 Internal Server Error | parseError=" + parseError.getMessage(),
+                ServerService.formatApiError(res)
+        );
+    }
 }
