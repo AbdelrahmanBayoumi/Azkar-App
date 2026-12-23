@@ -70,7 +70,7 @@ public class LocationService {
         }
     }
 
-    static boolean isNetworkFailure(Throwable e) {
+    public static boolean isNetworkFailure(Throwable e) {
         Throwable current = e;
         int depth = 0;
         while (current != null && depth < 20) {
