@@ -36,4 +36,11 @@ public class RetryTaskTest {
         assertFalse(result);
         assertEquals(2, attempts.get());
     }
+
+    @Test
+    public void shouldLogAsWarning_distinguishesNetworkAndUnexpectedErrors() {
+        assertTrue(RetryTask.shouldLogAsWarning(new RuntimeException(new SocketTimeoutException("timeout"))));
+        assertFalse(RetryTask.shouldLogAsWarning(null));
+        assertFalse(RetryTask.shouldLogAsWarning(new IllegalStateException("bug")));
+    }
 }

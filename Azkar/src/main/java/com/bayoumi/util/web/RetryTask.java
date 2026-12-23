@@ -62,12 +62,16 @@ public class RetryTask {
             backoff *= 2;
         }
 
-        if (lastException == null || NetworkErrorClassifier.isExpectedNetworkError(lastException)) {
+        if (shouldLogAsWarning(lastException)) {
             Logger.warn("[RetryTask] All retry attempts failed: " + threadName, lastException);
         } else {
             Logger.error(null, new Exception("[RetryTask] All retry attempts failed: " + threadName, lastException), getClass().getName() + ".execute()");
         }
         return false;
+    }
+
+    static boolean shouldLogAsWarning(Throwable lastException) {
+        return NetworkErrorClassifier.isExpectedNetworkError(lastException);
     }
 
     /**
