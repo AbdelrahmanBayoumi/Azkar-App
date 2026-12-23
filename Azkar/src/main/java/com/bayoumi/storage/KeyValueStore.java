@@ -118,7 +118,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         Logger.error(op + " failed on " + tableName, ex, getClass().getName() + "." + op + "()");
     }
 
-    protected abstract List<K> getKeysThatDoNotAllowedToHaveEmptyValues();
+    protected abstract List<K> getKeysAllowedToHaveEmptyValues();
 
     public String get(K key, String defaultValue) {
         final String sql = "SELECT value FROM " + tableName + " WHERE key=?";
@@ -138,7 +138,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
             if (found) {
                 // If the retrieved value is empty, and the key is not allowed to have an empty value,
                 // update the stored value to the default since empty strings are not permitted.
-                if (value != null && value.isEmpty() && !getKeysThatDoNotAllowedToHaveEmptyValues().contains(key)) {
+                if (value != null && value.isEmpty() && !getKeysAllowedToHaveEmptyValues().contains(key)) {
                     update(key, defaultValue);
                     return defaultValue;
                 }

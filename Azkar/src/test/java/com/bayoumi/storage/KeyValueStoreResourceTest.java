@@ -60,7 +60,7 @@ public class KeyValueStoreResourceTest {
         }
 
         @Override
-        protected List<TestKey> getKeysThatDoNotAllowedToHaveEmptyValues() {
+        protected List<TestKey> getKeysAllowedToHaveEmptyValues() {
             return Collections.emptyList();
         }
     }
@@ -78,6 +78,9 @@ public class KeyValueStoreResourceTest {
                                 PreparedStatement.class.getClassLoader(),
                                 new Class<?>[]{PreparedStatement.class},
                                 (pProxy, pMethod, pArgs) -> {
+                                    if ("executeUpdate".equals(pMethod.getName())) {
+                                        assertEquals("Read ResultSet must be closed before executeUpdate", 0, openResultSets.get());
+                                    }
                                     Object pRes = pMethod.invoke(ps, pArgs);
                                     if ("executeQuery".equals(pMethod.getName()) && pRes instanceof ResultSet) {
                                         openResultSets.incrementAndGet();

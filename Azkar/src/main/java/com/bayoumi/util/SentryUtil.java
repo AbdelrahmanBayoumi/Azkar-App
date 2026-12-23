@@ -25,12 +25,12 @@ public class SentryUtil {
                 try {
                     Preferences.getInstance().getAllWithPrefixOrThrow().forEach(event::setTag);
                 } catch (Exception e) {
-                    Logger.debug("[SentryUtil] Failed to attach preferences tags: " + e.getMessage());
+                    Logger.warn("[SentryUtil] Failed to attach preferences tags: " + e.getMessage());
                 }
                 try {
                     StatisticsStore.getInstance().getAllWithPrefixOrThrow().forEach(event::setTag);
                 } catch (Exception e) {
-                    Logger.debug("[SentryUtil] Failed to attach statistics tags: " + e.getMessage());
+                    Logger.warn("[SentryUtil] Failed to attach statistics tags: " + e.getMessage());
                 }
                 try {
                     if (event.getUser() == null || event.getUser().getId() == null || event.getUser().getId().isEmpty()) {
@@ -39,7 +39,7 @@ public class SentryUtil {
                         event.setUser(user);
                     }
                 } catch (Exception e) {
-                    Logger.debug("[SentryUtil] Failed to attach user: " + e.getMessage());
+                    Logger.warn("[SentryUtil] Failed to attach user: " + e.getMessage());
                 }
                 return event;
             });

@@ -25,7 +25,7 @@ public class Preferences extends KeyValueStore<PreferencesType> {
     }
 
     @Override
-    protected List<PreferencesType> getKeysThatDoNotAllowedToHaveEmptyValues() {
+    protected List<PreferencesType> getKeysAllowedToHaveEmptyValues() {
         return Arrays.asList(PreferencesType.ADHAN_AUDIO, PreferencesType.AUDIO_NAME);
     }
 
