@@ -7,7 +7,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,7 +27,7 @@ public class IpChecker {
     private static final Pattern IPV4_PATTERN = Pattern.compile(
             "^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$"
     );
-    private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9a-fA-F:]+$");
+    private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9a-fA-F:.]+$");
 
     interface IpFetcher {
         String fetch(String endpoint) throws IOException;
@@ -67,7 +69,15 @@ public class IpChecker {
         if (IPV4_PATTERN.matcher(trimmed).matches()) {
             return true;
         }
-        return trimmed.contains(":") && IPV6_PATTERN.matcher(trimmed).matches();
+        if (!trimmed.contains(":") || !IPV6_PATTERN.matcher(trimmed).matches()) {
+            return false;
+        }
+        try {
+            InetAddress.getByName("[" + trimmed + "]");
+            return true;
+        } catch (UnknownHostException e) {
+            return false;
+        }
     }
 
     private static String fetchFromUrl(String endpoint) throws IOException {

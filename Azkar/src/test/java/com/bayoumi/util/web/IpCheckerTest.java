@@ -3,8 +3,10 @@ package com.bayoumi.util.web;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -14,11 +16,16 @@ public class IpCheckerTest {
 
     @Test
     public void getIp_returnsPrimaryWhenValid() throws IOException {
+        List<String> called = new ArrayList<>();
         String ip = IpChecker.getIp(
                 Arrays.asList("https://primary", "https://fallback"),
-                endpoint -> "1.2.3.4\n"
+                endpoint -> {
+                    called.add(endpoint);
+                    return "1.2.3.4\n";
+                }
         );
         assertEquals("1.2.3.4", ip);
+        assertEquals(Collections.singletonList("https://primary"), called);
     }
 
     @Test
@@ -53,9 +60,15 @@ public class IpCheckerTest {
         assertTrue(IpChecker.isValidIp("192.168.1.1"));
         assertTrue(IpChecker.isValidIp("  8.8.8.8 "));
         assertTrue(IpChecker.isValidIp("2001:db8::1"));
+        assertTrue(IpChecker.isValidIp("::ffff:192.0.2.128"));
         assertFalse(IpChecker.isValidIp(null));
         assertFalse(IpChecker.isValidIp(""));
         assertFalse(IpChecker.isValidIp("999.999.999.999"));
         assertFalse(IpChecker.isValidIp("<html>error</html>"));
+        assertFalse(IpChecker.isValidIp(":"));
+        assertFalse(IpChecker.isValidIp("403:"));
+        assertFalse(IpChecker.isValidIp("12:34"));
+        assertFalse(IpChecker.isValidIp("dead:beef"));
+        assertFalse(IpChecker.isValidIp("2001:db8::1::2"));
     }
 }
