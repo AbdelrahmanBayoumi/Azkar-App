@@ -171,7 +171,8 @@ public class SelectLocationController implements Initializable {
         if (!countries.getItems().isEmpty()) {
             changeCountry(null, true);
         }
-        City cityFromEngName = City.getCityFromEngName(prayerTimeSettings.getCity(), prayerTimeSettings.getCountry());
+        String countryCode = countries.getValue() != null ? countries.getValue().getCode() : prayerTimeSettings.getCountry();
+        City cityFromEngName = City.getCityFromEngName(prayerTimeSettings.getCity(), countryCode);
         if (cityFromEngName != null) {
             setCityComboBoxValue(cityFromEngName);
 
