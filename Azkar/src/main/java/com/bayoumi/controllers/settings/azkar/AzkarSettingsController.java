@@ -264,29 +264,37 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private void highFrequencyAction() {
         toggleFrequencyBTN(highFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getHighPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getHighPeriod() / 60);
     }
 
     @FXML
     private void lowFrequencyAction() {
         toggleFrequencyBTN(lowFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getLowPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getLowPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getLowPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getLowPeriod() / 60);
     }
 
     @FXML
     private void midFrequencyAction() {
         toggleFrequencyBTN(midFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getMidPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getMidPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getMidPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getMidPeriod() / 60);
     }
 
     @FXML
     private void rearFrequencyAction() {
         toggleFrequencyBTN(rearFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getRearPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getRearPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getRearPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getRearPeriod() / 60);
+    }
+
+    private void setSpinnerValue(Spinner<Integer> spinner, int value) {
+        spinner.getValueFactory().setValue(value);
+        String expected = String.valueOf(spinner.getValueFactory().getValue());
+        if (!expected.equals(spinner.getEditor().getText())) {
+            spinner.getEditor().setText(expected);
+        }
     }
 
     private void toggleFrequencyBTN(JFXButton b) {
@@ -294,10 +302,10 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         int hourFallback = azkarPeriod_hour.getValue() != null ? azkarPeriod_hour.getValue() : 0;
         int minutes = parseSpinnerText(azkarPeriod.getEditor().getText(), periodFallback);
         int hours = parseSpinnerText(azkarPeriod_hour.getEditor().getText(), hourFallback);
-        azkarPeriod.getValueFactory().setValue(minutes);
-        azkarPeriod_hour.getValueFactory().setValue(hours);
+        setSpinnerValue(azkarPeriod, minutes);
+        setSpinnerValue(azkarPeriod_hour, hours);
         if (minutes == 0 && hours == 0) {
-            azkarPeriod.getValueFactory().setValue(1);
+            setSpinnerValue(azkarPeriod, 1);
         }
         // save data
         saveCurrentFrequency();
