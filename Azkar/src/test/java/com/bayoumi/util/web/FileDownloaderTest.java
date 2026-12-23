@@ -8,10 +8,10 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -23,8 +23,15 @@ public class FileDownloaderTest {
     public TemporaryFolder tempFolder = new TemporaryFolder();
 
     private HttpServer startServer(int status, byte[] body) throws IOException {
-        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        return startServer(status, body, null);
+    }
+
+    private HttpServer startServer(int status, byte[] body, AtomicInteger requestCount) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/file", exchange -> {
+            if (requestCount != null) {
+                requestCount.incrementAndGet();
+            }
             exchange.sendResponseHeaders(status, body.length);
             if (body.length > 0) {
                 try (OutputStream os = exchange.getResponseBody()) {
@@ -114,8 +121,16 @@ public class FileDownloaderTest {
 
     @Test
     public void downloadFile_returnsFalseWhenParentIsFile() throws IOException {
-        File fileAsParent = tempFolder.newFile("parent-file");
-        File blocked = new File(fileAsParent, "audio.mp3");
-        assertFalse(FileDownloader.downloadFile("http://127.0.0.1:1/file", blocked));
+        AtomicInteger requestCount = new AtomicInteger();
+        HttpServer server = startServer(200, "audio-bytes".getBytes(StandardCharsets.UTF_8), requestCount);
+        try {
+            File fileAsParent = tempFolder.newFile("parent-file");
+            File blocked = new File(fileAsParent, "audio.mp3");
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/file";
+            assertFalse(FileDownloader.downloadFile(url, blocked));
+            assertEquals(0, requestCount.get());
+        } finally {
+            server.stop(0);
+        }
     }
 }
