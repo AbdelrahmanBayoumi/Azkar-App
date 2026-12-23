@@ -367,7 +367,8 @@ public class TimedAzkarController implements Initializable {
         if (isDownloading) {
             return;
         }
-        final String audioPath = timedAzkarList.get(currentIndex).getAudio();
+        final int requestedIndex = currentIndex;
+        final String audioPath = timedAzkarList.get(requestedIndex).getAudio();
         Logger.debug(audioPath);
         final File audioFile;
         try {
@@ -385,6 +386,9 @@ public class TimedAzkarController implements Initializable {
                 isDownloading = false;
                 if (closed || isWindowClosed()) {
                     deleteAudioFileQuietly(audioFile);
+                } else if (currentIndex != requestedIndex) {
+                    deleteAudioFileQuietly(audioFile);
+                    progressBox.setVisible(false);
                 } else {
                     if (downloadSuccess) {
                         playMedia(audioFile);
@@ -411,6 +415,10 @@ public class TimedAzkarController implements Initializable {
     }
 
     private void pauseOrStopMedia(File audioFile) {
+        if (audioFile != null && audioFile != currentAudioFile) {
+            deleteAudioFileQuietly(audioFile);
+            return;
+        }
         if (audioPlayer != null) {
             audioPlayer.stop();
             audioPlayer = null;

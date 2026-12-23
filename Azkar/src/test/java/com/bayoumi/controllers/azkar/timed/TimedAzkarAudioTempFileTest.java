@@ -1,13 +1,19 @@
 package com.bayoumi.controllers.azkar.timed;
 
+import com.bayoumi.util.web.FileDownloader;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
@@ -40,5 +46,25 @@ public class TimedAzkarAudioTempFileTest {
 
         TimedAzkarController.deleteAudioFileQuietly(null);
         TimedAzkarController.deleteAudioFileQuietly(new File(tempFolder.getRoot(), "does-not-exist.mp3"));
+    }
+
+    @Test
+    public void downloadFile_replacesPreCreatedTempAudioFile() throws IOException {
+        byte[] payload = "mp3-bytes".getBytes(StandardCharsets.UTF_8);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/audio.mp3", exchange -> {
+            exchange.sendResponseHeaders(200, payload.length);
+            exchange.getResponseBody().write(payload);
+            exchange.close();
+        });
+        server.start();
+        try {
+            File target = TimedAzkarController.createTempAudioFile(new File(tempFolder.getRoot(), "dl").toPath());
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/audio.mp3";
+            assertTrue(FileDownloader.downloadFile(url, target));
+            assertArrayEquals(payload, Files.readAllBytes(target.toPath()));
+        } finally {
+            server.stop(0);
+        }
     }
 }

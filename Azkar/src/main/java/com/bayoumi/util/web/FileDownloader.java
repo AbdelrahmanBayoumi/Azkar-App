@@ -5,6 +5,7 @@ import kong.unirest.HttpResponse;
 import kong.unirest.Unirest;
 
 import java.io.File;
+import java.nio.file.StandardCopyOption;
 
 public class FileDownloader {
     public static boolean downloadFile(String fileURL, File destinationFile) {
@@ -13,7 +14,7 @@ public class FileDownloader {
             return false;
         }
         try {
-            HttpResponse<File> response = Unirest.get(fileURL).asFile(destinationFile.getPath());
+            HttpResponse<File> response = Unirest.get(fileURL).asFile(destinationFile.getPath(), StandardCopyOption.REPLACE_EXISTING);
             if (response.getStatus() == 200) {
                 return true;
             } else {
