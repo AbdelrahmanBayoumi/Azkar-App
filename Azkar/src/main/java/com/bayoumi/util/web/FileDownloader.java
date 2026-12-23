@@ -46,7 +46,7 @@ public class FileDownloader {
             return false;
         }
         Path parent = destinationFile.toPath().toAbsolutePath().getParent();
-        if (parent == null) {
+        if (parent == null || Files.isDirectory(parent)) {
             return true;
         }
         try {
