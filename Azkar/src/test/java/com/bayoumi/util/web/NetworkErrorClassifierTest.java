@@ -7,10 +7,12 @@ import org.apache.http.conn.ConnectTimeoutException;
 import org.junit.Test;
 
 import javax.net.ssl.SSLHandshakeException;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.Locale;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -36,5 +38,18 @@ public class NetworkErrorClassifierTest {
         assertFalse(NetworkErrorClassifier.isExpectedNetworkError(new NullPointerException("boom")));
         assertFalse(NetworkErrorClassifier.isExpectedNetworkError(new IllegalStateException("bad state")));
         assertFalse(NetworkErrorClassifier.isExpectedNetworkError(new UnirestException(new JSONException("Invalid JSON"))));
+        assertFalse(NetworkErrorClassifier.isExpectedNetworkError(new UnirestException(new IllegalStateException("timed out"))));
+    }
+
+    @Test
+    public void isExpectedNetworkError_matchesUppercaseUnderTurkishLocaleAndPlainIo() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+            assertTrue(NetworkErrorClassifier.isExpectedNetworkError(new UnirestException("CONNECTION TIMED OUT")));
+            assertTrue(NetworkErrorClassifier.isExpectedNetworkError(new UnirestException(new IOException("Connection reset"))));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 }

@@ -6,11 +6,13 @@ import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.conn.HttpHostConnectException;
 
 import javax.net.ssl.SSLException;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.Locale;
 
 /**
  * Classifies transient or client-environment network exceptions that should be
@@ -36,10 +38,11 @@ public final class NetworkErrorClassifier {
                     || current instanceof HttpHostConnectException) {
                 return true;
             }
-            if (current instanceof UnirestException && isNetworkMessage(current.getMessage())) {
+            Throwable next = current.getCause();
+            if (((current instanceof UnirestException && next == null) || current.getClass() == IOException.class)
+                    && isNetworkMessage(current.getMessage())) {
                 return true;
             }
-            Throwable next = current.getCause();
             if (next == current) {
                 break;
             }
@@ -53,7 +56,7 @@ public final class NetworkErrorClassifier {
         if (message == null) {
             return false;
         }
-        String lower = message.toLowerCase();
+        String lower = message.toLowerCase(Locale.ROOT);
         return lower.contains("timed out")
                 || lower.contains("connection reset")
                 || lower.contains("connection refused")

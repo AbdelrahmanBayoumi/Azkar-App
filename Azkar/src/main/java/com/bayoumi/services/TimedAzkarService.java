@@ -161,8 +161,6 @@ public class TimedAzkarService {
                     public void run() {
                         try {
                             checkForUpdateSilent();
-                        } catch (IOException e) {
-                            Logger.warn("Network error during update check", e);
                         } catch (Exception e) {
                             if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
                                 Logger.warn("Network error during update check", e);

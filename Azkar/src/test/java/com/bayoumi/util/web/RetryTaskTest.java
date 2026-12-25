@@ -62,4 +62,18 @@ public class RetryTaskTest {
         assertNull(exhaustedWith.get());
         assertFalse(RetryTask.shouldLogAsWarning(exhaustedWith.get()));
     }
+
+    @Test
+    public void execute_withJitterAndTinyBackoff_doesNotThrow() {
+        AtomicInteger attempts = new AtomicInteger();
+        boolean result = RetryTask.builder(() -> attempts.incrementAndGet() == 2)
+                .maxRetries(2)
+                .initialBackoffMs(1)
+                .enableJitter(true)
+                .threadName("TestRetryTinyJitter")
+                .execute();
+
+        assertTrue(result);
+        assertEquals(2, attempts.get());
+    }
 }
