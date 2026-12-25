@@ -2,6 +2,7 @@ package com.bayoumi.storage.preferences;
 
 import com.bayoumi.storage.KeyValueStore;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -24,12 +25,20 @@ public class Preferences extends KeyValueStore<PreferencesType> {
     }
 
     @Override
-    protected List<PreferencesType> getKeysThatDoNotAllowedToHaveEmptyValues() {
-        return Arrays.asList(PreferencesType.ADHAN_AUDIO, PreferencesType.AUDIO_NAME);
+    protected List<PreferencesType> getKeysAllowedToHaveEmptyValues() {
+        return Arrays.asList(
+                PreferencesType.ADHAN_AUDIO,
+                PreferencesType.AUDIO_NAME,
+                PreferencesType.SKIPPED_UPDATE_VERSION
+        );
     }
 
 
     public Map<String, String> getAllWithPrefix() {
         return super.getAll("preferences.");
+    }
+
+    public Map<String, String> getAllWithPrefixOrThrow() throws SQLException {
+        return super.getAllOrThrow("preferences.");
     }
 }
