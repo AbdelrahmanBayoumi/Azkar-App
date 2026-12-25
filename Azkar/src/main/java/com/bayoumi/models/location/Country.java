@@ -3,10 +3,9 @@ package com.bayoumi.models.location;
 import com.bayoumi.models.settings.Language;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.storage.LocationsDBManager;
+import com.bayoumi.storage.repository.CountryRepository;
 import com.bayoumi.util.Logger;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Objects;
 
@@ -24,49 +23,19 @@ public class Country {
     }
 
     public static ArrayList<Country> getAll(String locale) {
-        final ArrayList<Country> countries = new ArrayList<>();
         try {
-            ResultSet res;
-            if (locale.equals("ar")) {
-                res = LocationsDBManager.getInstance().con.prepareStatement("SELECT * FROM Countries ORDER BY Ar_Name ASC").executeQuery();
-            } else {
-                res = LocationsDBManager.getInstance().con.prepareStatement("SELECT * FROM Countries ORDER BY En_Name ASC").executeQuery();
-            }
-            while (res.next()) {
-                countries.add(new Country(res.getString("Code")
-                        , res.getString("En_Name"), res.getString("Ar_Name"),
-                        res.getInt("dls") == 1));
-            }
+            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            return new ArrayList<>(new CountryRepository(() -> con).findAll(locale));
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getAllData()");
         }
-        return countries;
+        return new ArrayList<>();
     }
 
     public static Country getCountryFromCodeOrName(String input) {
         try {
-            String sql;
-            PreparedStatement stmt;
-
-            // Check if input length is greater than 2 to search by name
-            if (input.length() > 2) {
-                sql = "SELECT * FROM Countries WHERE Code = ? OR En_Name LIKE ?";
-                stmt = LocationsDBManager.getInstance().con.prepareStatement(sql);
-                stmt.setString(1, input);  // Bind the exact match for the code
-                stmt.setString(2, "%" + input + "%");  // Bind the partial match for the English name
-            } else {
-                sql = "SELECT * FROM Countries WHERE Code = ?";
-                stmt = LocationsDBManager.getInstance().con.prepareStatement(sql);
-                stmt.setString(1, input);  // Bind the exact match for the code only
-            }
-
-            ResultSet res = stmt.executeQuery();
-            if (res.next()) {
-                return new Country(res.getString("Code"),
-                        res.getString("En_Name"),
-                        res.getString("Ar_Name"),
-                        res.getInt("dls") == 1);
-            }
+            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            return new CountryRepository(() -> con).findByCodeOrName(input);
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getCountryFromCodeOrName()");
         }
@@ -76,13 +45,8 @@ public class Country {
 
     public static String getCountryNameFormCode(String code) {
         try {
-            ResultSet res = LocationsDBManager.getInstance().con.prepareStatement("SELECT En_Name,Ar_Name FROM Countries WHERE Code='" + code + "'").executeQuery();
-            if (res.next()) {
-                if (res.getString("Ar_Name") == null || res.getString("Ar_Name").equals("")) {
-                    return res.getString("En_Name");
-                }
-                return res.getString("Ar_Name");
-            }
+            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            return new CountryRepository(() -> con).findDisplayNameByCode(code);
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getCountryNameFormCode()");
         }

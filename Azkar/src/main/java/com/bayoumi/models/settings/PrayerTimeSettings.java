@@ -2,6 +2,7 @@ package com.bayoumi.models.settings;
 
 import com.bayoumi.models.Muezzin;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.PrayerMethodRepository;
 import com.bayoumi.storage.preferences.Preferences;
 import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.util.Logger;
@@ -287,10 +288,7 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByValue(String value) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value = '" + value + "'").executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findByValue(value);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByValue()");
             }
@@ -299,10 +297,7 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByID(int id) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE id = " + id).executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findById(id);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByID()");
             }
@@ -310,16 +305,12 @@ public class PrayerTimeSettings extends Observable {
         }
 
         public static ArrayList<Method> getListOfMethods() {
-            ArrayList<Method> methods = new ArrayList<>();
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value IS NOT NULL;").executeQuery();
-                while (res.next()) {
-                    methods.add(new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4)));
-                }
+                return new ArrayList<>(new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findAllWithValue());
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getListOfMethods()");
             }
-            return methods;
+            return new ArrayList<>();
         }
 
         @Override

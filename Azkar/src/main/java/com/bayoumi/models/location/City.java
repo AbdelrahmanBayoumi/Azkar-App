@@ -3,10 +3,9 @@ package com.bayoumi.models.location;
 import com.bayoumi.models.settings.Language;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.storage.LocationsDBManager;
+import com.bayoumi.storage.repository.CityRepository;
 import com.bayoumi.util.Logger;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Objects;
 
@@ -51,35 +50,19 @@ public class City {
         )
         * */
     public static ArrayList<City> getCitiesInCountry(String code) {
-        final ArrayList<City> cities = new ArrayList<>();
         try {
-            final ResultSet res = LocationsDBManager.getInstance().con.prepareStatement("SELECT * from cityd WHERE country='" + code + "' GROUP BY city;").executeQuery();
-            while (res.next()) {
-                cities.add(new City(
-                        res.getString("country"), res.getString("city"),
-                        res.getString("Ar_Name"), res.getDouble("latitude"),
-                        res.getDouble("longitude"), res.getDouble("time_zone")
-                ));
-            }
+            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            return new ArrayList<>(new CityRepository(() -> con).findByCountry(code));
         } catch (Exception ex) {
             Logger.error(null, ex, City.class.getName() + ".getCitiesInCountry()");
         }
-        return cities;
+        return new ArrayList<>();
     }
 
     public static City getCityFromEngName(String englishName, String countryCode) {
         try {
-            final PreparedStatement statement = LocationsDBManager.getInstance().con.prepareStatement("SELECT * FROM cityd WHERE city = ? AND country = ?");
-            statement.setString(1, englishName);
-            statement.setString(2, countryCode);
-            final ResultSet res = statement.executeQuery();
-            if (res.next()) {
-                return new City(
-                        res.getString("country"), res.getString("city"),
-                        res.getString("Ar_Name"), res.getDouble("latitude"),
-                        res.getDouble("longitude"), res.getDouble("time_zone")
-                );
-            }
+            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            return new CityRepository(() -> con).findByEnglishNameAndCountry(englishName, countryCode);
         } catch (Exception ex) {
             Logger.error(null, ex, City.class.getName() + ".getCityFromEngName()");
         }
