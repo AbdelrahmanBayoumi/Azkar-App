@@ -13,6 +13,7 @@ import com.bayoumi.util.file.FileUtils;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
+import com.bayoumi.util.web.NetworkErrorClassifier;
 import com.bayoumi.util.web.WebUtilities;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -160,10 +161,12 @@ public class TimedAzkarService {
                     public void run() {
                         try {
                             checkForUpdateSilent();
-                        } catch (IOException e) {
-                            Logger.error("IOException during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
                         } catch (Exception e) {
-                            Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
+                            if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
+                                Logger.warn("Network error during update check", e);
+                            } else {
+                                Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
+                            }
                         }
                     }
                 },
