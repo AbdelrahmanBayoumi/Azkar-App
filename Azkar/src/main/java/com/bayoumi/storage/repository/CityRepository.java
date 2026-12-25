@@ -21,7 +21,7 @@ public class CityRepository {
     public List<City> findByCountry(String countryCode) throws SQLException {
         final List<City> cities = new ArrayList<>();
         final String sql = "SELECT country, city, Ar_Name, latitude, longitude, time_zone FROM cityd WHERE country = ? GROUP BY city";
-        try (PreparedStatement statement = connectionSupplier.get().prepareStatement(sql)) {
+        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setString(1, countryCode);
             try (ResultSet res = statement.executeQuery()) {
                 while (res.next()) {
@@ -34,7 +34,7 @@ public class CityRepository {
 
     public City findByEnglishNameAndCountry(String englishName, String countryCode) throws SQLException {
         final String sql = "SELECT country, city, Ar_Name, latitude, longitude, time_zone FROM cityd WHERE city = ? AND country = ?";
-        try (PreparedStatement statement = connectionSupplier.get().prepareStatement(sql)) {
+        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setString(1, englishName);
             statement.setString(2, countryCode);
             try (ResultSet res = statement.executeQuery()) {
@@ -44,6 +44,14 @@ public class CityRepository {
             }
         }
         return null;
+    }
+
+    private Connection requireConnection() throws SQLException {
+        Connection con = connectionSupplier.get();
+        if (con == null) {
+            throw new SQLException("Locations database connection is not initialized");
+        }
+        return con;
     }
 
     private static City mapCity(ResultSet res) throws SQLException {

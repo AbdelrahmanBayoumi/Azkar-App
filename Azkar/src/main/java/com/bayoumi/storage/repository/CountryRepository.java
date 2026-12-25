@@ -23,7 +23,7 @@ public class CountryRepository {
         final String sql = "ar".equals(locale)
                 ? "SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY Ar_Name ASC"
                 : "SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY En_Name ASC";
-        try (PreparedStatement statement = connectionSupplier.get().prepareStatement(sql);
+        try (PreparedStatement statement = requireConnection().prepareStatement(sql);
              ResultSet res = statement.executeQuery()) {
             while (res.next()) {
                 countries.add(mapCountry(res));
@@ -40,7 +40,7 @@ public class CountryRepository {
         final String sql = searchByName
                 ? "SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ? OR En_Name LIKE ?"
                 : "SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ?";
-        try (PreparedStatement statement = connectionSupplier.get().prepareStatement(sql)) {
+        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setString(1, input);
             if (searchByName) {
                 statement.setString(2, "%" + input + "%");
@@ -56,7 +56,7 @@ public class CountryRepository {
 
     public String findDisplayNameByCode(String code) throws SQLException {
         final String sql = "SELECT En_Name, Ar_Name FROM Countries WHERE Code = ?";
-        try (PreparedStatement statement = connectionSupplier.get().prepareStatement(sql)) {
+        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setString(1, code);
             try (ResultSet res = statement.executeQuery()) {
                 if (res.next()) {
@@ -69,6 +69,14 @@ public class CountryRepository {
             }
         }
         return null;
+    }
+
+    private Connection requireConnection() throws SQLException {
+        Connection con = connectionSupplier.get();
+        if (con == null) {
+            throw new SQLException("Locations database connection is not initialized");
+        }
+        return con;
     }
 
     private static Country mapCountry(ResultSet res) throws SQLException {

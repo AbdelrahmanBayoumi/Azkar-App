@@ -56,7 +56,11 @@ public class CityRepositoryTest {
         assertFalse(connection.isClosed());
         assertNotNull(cairo);
         assertEquals("EG", cairo.getCountryCode());
+        assertEquals("Cairo", cairo.getEnglishName());
         assertEquals("القاهرة", cairo.getArabicName());
+        assertEquals(30.0444, cairo.getLatitude(), 1e-6);
+        assertEquals(31.2357, cairo.getLongitude(), 1e-6);
+        assertEquals(2.0, cairo.getTimezone(), 1e-6);
         assertNull(repository.findByEnglishNameAndCountry("Cairo", "SA"));
     }
 }

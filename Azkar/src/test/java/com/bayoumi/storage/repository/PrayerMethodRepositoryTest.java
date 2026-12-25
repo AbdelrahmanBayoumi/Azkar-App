@@ -61,4 +61,9 @@ public class PrayerMethodRepositoryTest {
         assertFalse(connection.isClosed());
         assertEquals(2, methods.size());
     }
+
+    @Test(expected = SQLException.class)
+    public void findByValue_throwsSqlExceptionWhenConnectionNull() throws SQLException {
+        new PrayerMethodRepository(() -> null).findByValue("Egypt");
+    }
 }
