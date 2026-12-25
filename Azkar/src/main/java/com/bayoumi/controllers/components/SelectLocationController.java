@@ -292,11 +292,11 @@ public class SelectLocationController implements Initializable {
     }
 
     private void initCoordinateFieldListeners() {
-        customLatitude.textProperty().addListener((obs, oldVal, newVal) -> handleCoordinateInputChange(newVal));
-        customLongitude.textProperty().addListener((obs, oldVal, newVal) -> handleCoordinateInputChange(newVal));
+        customLatitude.textProperty().addListener((obs, oldVal, newVal) -> handleCoordinateInputChange(customLatitude, newVal));
+        customLongitude.textProperty().addListener((obs, oldVal, newVal) -> handleCoordinateInputChange(customLongitude, newVal));
     }
 
-    private void handleCoordinateInputChange(String newVal) {
+    private void handleCoordinateInputChange(JFXTextField sourceField, String newVal) {
         if (updatingCoordinateFields) {
             return;
         }
@@ -305,10 +305,14 @@ public class SelectLocationController implements Initializable {
         Optional<double[]> pair = CoordinatesValidator.parseCoordinatePair(newVal);
         if (pair.isPresent()) {
             double[] values = pair.get();
-            Platform.runLater(() -> setCoordinateFieldsText(
-                    CoordinatesValidator.formatCoordinate(values[0]),
-                    CoordinatesValidator.formatCoordinate(values[1])
-            ));
+            Platform.runLater(() -> {
+                if (coordinatesDirty && newVal.equals(sourceField.getText())) {
+                    setCoordinateFieldsText(
+                            CoordinatesValidator.formatCoordinate(values[0]),
+                            CoordinatesValidator.formatCoordinate(values[1])
+                    );
+                }
+            });
         }
     }
 
