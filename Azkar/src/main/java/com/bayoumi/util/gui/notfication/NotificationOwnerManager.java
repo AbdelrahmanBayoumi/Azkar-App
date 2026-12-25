@@ -35,9 +35,25 @@ public final class NotificationOwnerManager {
             ownerStage.setHeight(1);
             ownerStage.setX(-10000);
             ownerStage.setY(-10000);
-            ownerStage.show();
-            ownerStage.toBack();
+            try {
+                ownerStage.show();
+                ownerStage.toBack();
+            } catch (RuntimeException e) {
+                resetOwner();
+                throw e;
+            }
         }
         return ownerStage;
+    }
+
+    static void resetOwner() {
+        final Stage stage = ownerStage;
+        ownerStage = null;
+        if (stage != null && Platform.isFxApplicationThread()) {
+            try {
+                stage.hide();
+            } catch (Exception ignored) {
+            }
+        }
     }
 }
