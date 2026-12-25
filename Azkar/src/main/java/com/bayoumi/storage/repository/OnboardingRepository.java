@@ -1,4 +1,4 @@
-package com.bayoumi.repositry;
+package com.bayoumi.storage.repository;
 
 import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.util.Logger;

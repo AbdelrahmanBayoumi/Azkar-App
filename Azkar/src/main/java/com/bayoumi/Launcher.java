@@ -5,7 +5,7 @@ import com.bayoumi.controllers.dialog.DownloadResourcesController;
 import com.bayoumi.controllers.home.HomeController;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.preloader.CustomPreloaderMain;
-import com.bayoumi.repositry.OnboardingRepository;
+import com.bayoumi.storage.repository.OnboardingRepository;
 import com.bayoumi.services.TimedAzkarService;
 import com.bayoumi.services.update.UpdateService;
 import com.bayoumi.storage.DatabaseManager;
