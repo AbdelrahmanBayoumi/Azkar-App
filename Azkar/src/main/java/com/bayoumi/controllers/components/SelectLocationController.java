@@ -495,7 +495,11 @@ public class SelectLocationController implements Initializable {
                     }
                 });
             } catch (Exception ex) {
-                Logger.error(null, ex, getClass().getName() + ".onSearchLocation()");
+                if (LocationService.isNetworkFailure(ex)) {
+                    Logger.warn("Online location search failed due to network error", ex);
+                } else {
+                    Logger.error(null, ex, getClass().getName() + ".onSearchLocation()");
+                }
                 Platform.runLater(() -> {
                     if (requestId != searchRequestId.get()) {
                         return;

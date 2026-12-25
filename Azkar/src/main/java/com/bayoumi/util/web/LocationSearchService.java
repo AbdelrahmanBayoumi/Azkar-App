@@ -42,13 +42,11 @@ public class LocationSearchService {
         try {
             return searchNominatim(trimmedQuery, lang);
         } catch (Exception e1) {
-            Logger.error("Nominatim search failed: " + e1.getMessage(), e1,
-                    LocationSearchService.class.getName() + ".search()");
+            Logger.warn("Nominatim search failed, trying Photon fallback", e1);
             try {
                 return searchPhoton(trimmedQuery, lang);
             } catch (Exception e2) {
-                Logger.error("Photon search failed: " + e2.getMessage(), e2,
-                        LocationSearchService.class.getName() + ".search()");
+                Logger.warn("Photon search fallback failed", e2);
                 throw e2;
             }
         }
