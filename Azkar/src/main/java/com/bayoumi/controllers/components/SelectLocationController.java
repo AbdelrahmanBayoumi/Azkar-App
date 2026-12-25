@@ -214,7 +214,11 @@ public class SelectLocationController implements Initializable {
                     }
                 });
             } catch (Exception ex) {
-                Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
+                if (LocationService.isNetworkFailure(ex)) {
+                    Logger.warn("Auto location lookup failed due to network error", ex);
+                } else {
+                    Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
+                }
                 Platform.runLater(() -> {
                     statusLabel.setVisible(true);
                     statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
