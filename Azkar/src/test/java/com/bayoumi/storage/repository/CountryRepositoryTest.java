@@ -60,10 +60,14 @@ public class CountryRepositoryTest {
         Country byCode = repository.findByCodeOrName("EG");
         assertNotNull(byCode);
         assertEquals("Egypt", byCode.getEnglishName());
+        assertEquals("مصر", byCode.getArabicName());
+        assertEquals(true, byCode.isSummerTiming());
 
         Country byName = repository.findByCodeOrName("Saudi");
         assertNotNull(byName);
         assertEquals("SA", byName.getCode());
+        assertEquals("السعودية", byName.getArabicName());
+        assertEquals(false, byName.isSummerTiming());
         assertNull(repository.findByCodeOrName("ZZ"));
     }
 

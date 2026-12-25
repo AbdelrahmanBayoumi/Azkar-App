@@ -46,9 +46,15 @@ public class PrayerMethodRepositoryTest {
         assertFalse(connection.isClosed());
         assertNotNull(byValue);
         assertEquals(1, byValue.getId());
+        assertEquals("مصر", byValue.getArabicName());
+        assertEquals("Egyptian", byValue.getEnglishName());
+        assertEquals("Egypt", byValue.getValue());
 
         Method byId = repository.findById(2);
         assertNotNull(byId);
+        assertEquals(2, byId.getId());
+        assertEquals("أم القرى", byId.getArabicName());
+        assertEquals("Umm al-Qura", byId.getEnglishName());
         assertEquals("Makkah", byId.getValue());
 
         assertNull(repository.findByValue("' OR '1'='1"));
