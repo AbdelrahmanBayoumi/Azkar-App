@@ -27,12 +27,9 @@
 package com.bayoumi.util.gui.notfication;
 
 import com.bayoumi.models.settings.NotificationColor;
-import com.bayoumi.services.azkar.AzkarService;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.gui.ClickHandlerAndIgnoreDrag;
 import impl.org.controlsfx.skin.NotificationBar;
-import io.sentry.Sentry;
-import io.sentry.SentryLevel;
 import javafx.animation.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -45,7 +42,10 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
-import javafx.stage.*;
+import javafx.stage.Popup;
+import javafx.stage.PopupWindow;
+import javafx.stage.Screen;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import org.controlsfx.control.action.Action;
 import org.controlsfx.tools.Utils;
@@ -263,7 +263,7 @@ public class Notifications {
      */
     public Notifications action(Action... actions) {
         this.actions = actions == null ? FXCollections.observableArrayList() : FXCollections
-                .observableArrayList(actions);
+                                                                               .observableArrayList(actions);
         return this;
     }
 
@@ -380,16 +380,7 @@ public class Notifications {
                  */
                 window = Utils.getWindow(null);
                 if (window == null) {
-                    window = AzkarService.FAKE_STAGE;
-                    if (window == null) {
-                        // TODO: Fix usage of FAKE_STAGE
-                        Sentry.captureMessage("Could not find a valid owner window for the notification", SentryLevel.WARNING);
-                        AzkarService.FAKE_STAGE = new Stage(StageStyle.UTILITY);
-                        AzkarService.FAKE_STAGE.setOpacity(0);
-                        AzkarService.FAKE_STAGE.show();
-                        AzkarService.FAKE_STAGE.toBack();
-                        window = AzkarService.FAKE_STAGE;
-                    }
+                    window = NotificationOwnerManager.getOrCreateOwner();
                 }
                 Screen screen = notification.screen != null
                         ? notification.screen

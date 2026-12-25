@@ -4,7 +4,8 @@ import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.KeyValueStore;
 import com.bayoumi.util.Logger;
 
-import java.util.Arrays;
+import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -27,9 +28,9 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
     }
 
     @Override
-    protected List<StatisticsType> getKeysThatDoNotAllowedToHaveEmptyValues() {
-        // All statistics values must be numeric, so none can be empty
-        return Arrays.asList(StatisticsType.values());
+    protected List<StatisticsType> getKeysAllowedToHaveEmptyValues() {
+        // All statistics values must be numeric, so none are allowed to be empty
+        return Collections.emptyList();
     }
 
     /**
@@ -42,6 +43,10 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
 
     public Map<String, String> getAllWithPrefix() {
         return super.getAll("statistics.");
+    }
+
+    public Map<String, String> getAllWithPrefixOrThrow() throws SQLException {
+        return super.getAllOrThrow("statistics.");
     }
 
     /**

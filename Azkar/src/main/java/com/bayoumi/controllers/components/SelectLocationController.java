@@ -171,11 +171,12 @@ public class SelectLocationController implements Initializable {
         if (!countries.getItems().isEmpty()) {
             changeCountry(null, true);
         }
-        City cityFromEngName = City.getCityFromEngName(prayerTimeSettings.getCity(), prayerTimeSettings.getCountry());
+        String countryCode = countries.getValue() != null ? countries.getValue().getCode() : prayerTimeSettings.getCountry();
+        City cityFromEngName = City.getCityFromEngName(prayerTimeSettings.getCity(), countryCode);
         if (cityFromEngName != null) {
             setCityComboBoxValue(cityFromEngName);
 
-        } else {
+        } else if (!cities.getItems().isEmpty()) {
             setCityComboBoxValue(cities.getItems().get(0));
         }
     }
@@ -208,21 +209,30 @@ public class SelectLocationController implements Initializable {
                     autoLatitude.setText(String.valueOf(city.getLatitude()));
                     autoLongitude.setText(String.valueOf(city.getLongitude()));
                     statusLabel.setVisible(false);
-                    onAutoLocationUpdate();
+                    if (selectedButton == autoSelectButton) {
+                        onAutoLocationUpdate();
+                    }
                 });
             } catch (Exception ex) {
-                Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
+                if (LocationService.isNetworkFailure(ex)) {
+                    Logger.warn("Auto location lookup failed due to network error", ex);
+                } else {
+                    Logger.error(null, ex, getClass().getName() + ".getAutoLocation()");
+                }
                 Platform.runLater(() -> {
                     statusLabel.setVisible(true);
                     statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
                     statusLabel.setStyle("-fx-text-fill: red");
                 });
+            } finally {
+                Platform.runLater(() -> {
+                    countries.setDisable(false);
+                    cities.setDisable(false);
+                    manualLatitude.setDisable(false);
+                    manualLongitude.setDisable(false);
+                    autoLocationButton.setDisable(false);
+                });
             }
-            countries.setDisable(false);
-            cities.setDisable(false);
-            manualLatitude.setDisable(false);
-            manualLongitude.setDisable(false);
-            autoLocationButton.setDisable(false);
         }).start();
     }
 
@@ -256,12 +266,16 @@ public class SelectLocationController implements Initializable {
         }
     }
 
+    static boolean hasValidManualSelection(Country country, City city) {
+        return country != null && city != null;
+    }
+
     @FXML
     private void onManualLocationUpdate() {
-        prayerTimeSettings.setManualLocationSelected(true);
-        if (countries.getValue() == null && cities.getValue() == null) {
+        if (!hasValidManualSelection(countries.getValue(), cities.getValue())) {
             return;
         }
+        prayerTimeSettings.setManualLocationSelected(true);
         manualLatitude.setText(String.valueOf(cities.getValue().getLatitude()));
         manualLongitude.setText(String.valueOf(cities.getValue().getLongitude()));
         prayerTimeSettings.setCountry(countries.getValue().getCode());

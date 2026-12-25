@@ -1,6 +1,5 @@
 package com.bayoumi.storage;
 
-
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import org.flywaydb.core.Flyway;
@@ -56,7 +55,6 @@ public class DatabaseManager {
         return false;
     }
 
-
     /**
      * Retrieves the ID from the database. If the ID is null or empty, a new one is generated and saved to the database.
      *
@@ -64,13 +62,26 @@ public class DatabaseManager {
      */
     public String getID() {
         try {
-            ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT ID FROM program_characteristics").executeQuery();
-            if (res.next()) {
-                final String id = res.getString("ID");
-                if (id != null && !id.isEmpty()) return id;
-            }
+            return getIDOrThrow();
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".getID()");
+        }
+        return "";
+    }
+
+    public String getIDOrThrow() throws SQLException {
+        Connection connection = DatabaseManager.getInstance().con;
+        if (connection == null) {
+            throw new SQLException("Database connection is not initialized");
+        }
+        try (PreparedStatement ps = connection.prepareStatement("SELECT ID FROM program_characteristics");
+             ResultSet res = ps.executeQuery()) {
+            if (res.next()) {
+                final String id = res.getString("ID");
+                if (id != null && !id.isEmpty()) {
+                    return id;
+                }
+            }
         }
         return "";
     }
