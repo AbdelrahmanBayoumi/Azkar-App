@@ -40,12 +40,18 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.ResourceBundle;
 
 public class TimedAzkarController implements Initializable {
     private AudioPlayer audioPlayer;
+    private File currentAudioFile;
+    private volatile boolean isDownloading;
     private boolean closed;
     private boolean closingOnCompletion;
     private PauseTransition autoCloseTransition;
@@ -355,43 +361,73 @@ public class TimedAzkarController implements Initializable {
     @FXML
     private void onPlayClicked() {
         if (isMediaPlaying()) {
-            pauseOrStopMedia(null);
-        } else {
-            final String audioPath = timedAzkarList.get(currentIndex).getAudio();
-            Logger.debug(audioPath);
-            final File audioFile = new File(System.getProperty("java.io.tmpdir") + "/" + Constants.APP_NAME + "/" + "downloaded_audio.mp3");
-            if (audioFile.delete()) {
-                Logger.debug("File deleted successfully");
-            }
-            progressBox.setVisible(true);
-            new Thread(() -> {
-                boolean downloadSuccess = FileDownloader.downloadFile(audioPath, audioFile);
-                Platform.runLater(() -> {
-                    if (closed || isWindowClosed()) {
-                        if (audioFile.exists() && !audioFile.delete()) {
-                            Logger.error("Failed to delete cancelled audio file.", new Exception("Failed to delete audio file."), getClass().getName() + ".onPlayAudio()");
-                        }
+            pauseOrStopMedia(currentAudioFile);
+            return;
+        }
+        if (isDownloading) {
+            return;
+        }
+        final int requestedIndex = currentIndex;
+        final String audioPath = timedAzkarList.get(requestedIndex).getAudio();
+        Logger.debug(audioPath);
+        final File audioFile;
+        try {
+            audioFile = createTempAudioFile(Paths.get(System.getProperty("java.io.tmpdir"), Constants.APP_NAME));
+        } catch (IOException e) {
+            Logger.warn("Failed to create temp audio file", e);
+            BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
+            return;
+        }
+        isDownloading = true;
+        progressBox.setVisible(true);
+        new Thread(() -> {
+            boolean downloadSuccess = FileDownloader.downloadFile(audioPath, audioFile);
+            Platform.runLater(() -> {
+                isDownloading = false;
+                if (closed || isWindowClosed()) {
+                    deleteAudioFileQuietly(audioFile);
+                } else if (currentIndex != requestedIndex) {
+                    deleteAudioFileQuietly(audioFile);
+                    progressBox.setVisible(false);
+                } else {
+                    if (downloadSuccess) {
+                        playMedia(audioFile);
                     } else {
-                        if (downloadSuccess) {
-                            playMedia(audioFile);
-                        } else {
-                            BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
-                        }
-                        progressBox.setVisible(false);
+                        deleteAudioFileQuietly(audioFile);
+                        BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
                     }
-                });
-            }).start();
+                    progressBox.setVisible(false);
+                }
+            });
+        }).start();
+    }
+
+    static File createTempAudioFile(Path tempDir) throws IOException {
+        Files.createDirectories(tempDir);
+        return Files.createTempFile(tempDir, "azkar-audio-", ".mp3").toFile();
+    }
+
+    static void deleteAudioFileQuietly(File audioFile) {
+        if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
+            audioFile.deleteOnExit();
+            Logger.warn("Deferred deletion of temp audio file: " + audioFile.getName());
         }
     }
 
     private void pauseOrStopMedia(File audioFile) {
+        if (audioFile != null && audioFile != currentAudioFile) {
+            deleteAudioFileQuietly(audioFile);
+            return;
+        }
         if (audioPlayer != null) {
             audioPlayer.stop();
             audioPlayer = null;
         }
-        if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
-            Logger.error("Failed to delete audio file.", new Exception("Failed to delete audio file."), getClass().getName() + ".pauseOrStopMedia()");
+        File fileToDelete = audioFile != null ? audioFile : currentAudioFile;
+        if (currentAudioFile == fileToDelete) {
+            currentAudioFile = null;
         }
+        deleteAudioFileQuietly(fileToDelete);
         playButton.setGraphic(playIcon);
         playButton.setPadding(new Insets(5, 11, 5, 11));
         playButton.setText(Utility.toUTF(bundle.getString("playAudio")));
@@ -399,18 +435,18 @@ public class TimedAzkarController implements Initializable {
 
     private void playMedia(File audioFile) {
         if (closed || isWindowClosed()) {
-            if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
-                Logger.error("Failed to delete audio file after window close.", new Exception("Failed to delete audio file."), getClass().getName() + ".playMedia()");
-            }
+            deleteAudioFileQuietly(audioFile);
             return;
         }
         try {
             audioPlayer = new AudioPlayer(audioFile);
         } catch (Exception e) {
+            deleteAudioFileQuietly(audioFile);
             Logger.error(null, e, getClass().getName() + ".playMedia()");
             BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorPlayingAudio")), bundle);
             return;
         }
+        currentAudioFile = audioFile;
         audioPlayer.setVolume(1.0);
         audioPlayer.setOnEndOfMedia(() -> pauseOrStopMedia(audioFile));
         audioPlayer.setOnStopped(() -> pauseOrStopMedia(audioFile));

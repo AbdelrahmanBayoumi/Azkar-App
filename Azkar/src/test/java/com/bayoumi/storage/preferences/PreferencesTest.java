@@ -27,7 +27,7 @@ public class PreferencesTest {
             Preferences.init();
             Preferences preferences = Preferences.getInstance();
 
-            assertTrue(preferences.getKeysThatDoNotAllowedToHaveEmptyValues().contains(PreferencesType.COUNTRY));
+            assertTrue(preferences.getKeysAllowedToHaveEmptyValues().contains(PreferencesType.COUNTRY));
             assertEquals("Egypt", preferences.get(PreferencesType.COUNTRY));
 
             preferences.set(PreferencesType.COUNTRY, "");
