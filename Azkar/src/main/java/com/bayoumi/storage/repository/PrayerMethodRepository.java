@@ -10,12 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-public class PrayerMethodRepository {
-
-    private final Supplier<Connection> connectionSupplier;
+public class PrayerMethodRepository extends JdbcRepository {
 
     public PrayerMethodRepository(Supplier<Connection> connectionSupplier) {
-        this.connectionSupplier = connectionSupplier;
+        super(connectionSupplier, "Database");
     }
 
     public Method findByValue(String value) throws SQLException {
@@ -54,14 +52,6 @@ public class PrayerMethodRepository {
             }
         }
         return methods;
-    }
-
-    private Connection requireConnection() throws SQLException {
-        Connection con = connectionSupplier.get();
-        if (con == null) {
-            throw new SQLException("Database connection is not initialized");
-        }
-        return con;
     }
 
     private static Method mapMethod(ResultSet res) throws SQLException {

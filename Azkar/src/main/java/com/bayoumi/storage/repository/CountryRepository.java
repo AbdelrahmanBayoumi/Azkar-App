@@ -10,12 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-public class CountryRepository {
-
-    private final Supplier<Connection> connectionSupplier;
+public class CountryRepository extends JdbcRepository {
 
     public CountryRepository(Supplier<Connection> connectionSupplier) {
-        this.connectionSupplier = connectionSupplier;
+        super(connectionSupplier, "Locations database");
     }
 
     public List<Country> findAll(String locale) throws SQLException {
@@ -69,14 +67,6 @@ public class CountryRepository {
             }
         }
         return null;
-    }
-
-    private Connection requireConnection() throws SQLException {
-        Connection con = connectionSupplier.get();
-        if (con == null) {
-            throw new SQLException("Locations database connection is not initialized");
-        }
-        return con;
     }
 
     private static Country mapCountry(ResultSet res) throws SQLException {
