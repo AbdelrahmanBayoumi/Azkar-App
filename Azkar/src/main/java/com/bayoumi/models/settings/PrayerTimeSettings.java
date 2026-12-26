@@ -9,7 +9,8 @@ import com.bayoumi.util.Logger;
 import javafx.util.StringConverter;
 
 import java.sql.ResultSet;
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Observable;
 
 public class PrayerTimeSettings extends Observable {
@@ -304,13 +305,13 @@ public class PrayerTimeSettings extends Observable {
             return null;
         }
 
-        public static ArrayList<Method> getListOfMethods() {
+        public static List<Method> getListOfMethods() {
             try {
-                return new ArrayList<>(new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findAllWithValue());
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findAllWithValue();
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getListOfMethods()");
             }
-            return new ArrayList<>();
+            return Collections.emptyList();
         }
 
         @Override

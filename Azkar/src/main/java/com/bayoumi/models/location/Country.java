@@ -7,7 +7,8 @@ import com.bayoumi.storage.repository.CountryRepository;
 import com.bayoumi.util.Logger;
 
 import java.sql.Connection;
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 public class Country {
@@ -23,14 +24,14 @@ public class Country {
         this.summerTiming = summerTiming;
     }
 
-    public static ArrayList<Country> getAll(String locale) {
+    public static List<Country> getAll(String locale) {
         try {
             final Connection con = LocationsDBManager.getInstance().con;
-            return new ArrayList<>(new CountryRepository(() -> con).findAll(locale));
+            return new CountryRepository(() -> con).findAll(locale);
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getAllData()");
         }
-        return new ArrayList<>();
+        return Collections.emptyList();
     }
 
     public static Country getCountryFromCodeOrName(String input) {

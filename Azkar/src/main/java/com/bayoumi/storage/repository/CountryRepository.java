@@ -18,10 +18,9 @@ public class CountryRepository extends JdbcRepository {
 
     public List<Country> findAll(String locale) throws SQLException {
         final List<Country> countries = new ArrayList<>();
-        final String sql = "ar".equals(locale)
-                ? "SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY Ar_Name ASC"
-                : "SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY En_Name ASC";
-        try (PreparedStatement statement = requireConnection().prepareStatement(sql);
+        try (PreparedStatement statement = "ar".equals(locale)
+                ? requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY Ar_Name ASC")
+                : requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY En_Name ASC");
              ResultSet res = statement.executeQuery()) {
             while (res.next()) {
                 countries.add(mapCountry(res));
@@ -35,10 +34,9 @@ public class CountryRepository extends JdbcRepository {
             return null;
         }
         final boolean searchByName = input.length() > 2;
-        final String sql = searchByName
-                ? "SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ? OR En_Name LIKE ?"
-                : "SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ?";
-        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
+        try (PreparedStatement statement = searchByName
+                ? requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ? OR En_Name LIKE ?")
+                : requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ?")) {
             statement.setString(1, input);
             if (searchByName) {
                 statement.setString(2, "%" + input + "%");
