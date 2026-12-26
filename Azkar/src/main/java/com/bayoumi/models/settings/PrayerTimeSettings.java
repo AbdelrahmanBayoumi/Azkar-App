@@ -3,13 +3,15 @@ package com.bayoumi.models.settings;
 import com.bayoumi.models.Muezzin;
 import com.bayoumi.models.location.LocationSelectionMode;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.PrayerMethodRepository;
 import com.bayoumi.storage.preferences.Preferences;
 import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.util.Logger;
 import javafx.util.StringConverter;
 
 import java.sql.ResultSet;
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Observable;
 
 public class PrayerTimeSettings extends Observable {
@@ -315,10 +317,7 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByValue(String value) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value = '" + value + "'").executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findByValue(value);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByValue()");
             }
@@ -327,27 +326,20 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByID(int id) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE id = " + id).executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findById(id);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByID()");
             }
             return null;
         }
 
-        public static ArrayList<Method> getListOfMethods() {
-            ArrayList<Method> methods = new ArrayList<>();
+        public static List<Method> getListOfMethods() {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value IS NOT NULL;").executeQuery();
-                while (res.next()) {
-                    methods.add(new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4)));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findAllWithValue();
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getListOfMethods()");
             }
-            return methods;
+            return Collections.emptyList();
         }
 
         @Override
