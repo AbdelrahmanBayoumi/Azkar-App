@@ -9,17 +9,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.function.Supplier;
 
-public class OnboardingRepository {
-
-    private final Supplier<Connection> connectionSupplier;
+public class OnboardingRepository extends JdbcRepository {
 
     public OnboardingRepository(Supplier<Connection> connectionSupplier) {
-        this.connectionSupplier = connectionSupplier;
+        super(connectionSupplier, "Database");
     }
 
     public boolean readIsFirstTimeOpened() throws SQLException {
         final String sql = "SELECT isFirstTimeOpened FROM onboarding";
-        try (PreparedStatement ps = connectionSupplier.get().prepareStatement(sql);
+        try (PreparedStatement ps = requireConnection().prepareStatement(sql);
              ResultSet res = ps.executeQuery()) {
             if (res.next()) {
                 return res.getInt("isFirstTimeOpened") == 1;
@@ -30,7 +28,7 @@ public class OnboardingRepository {
 
     public void updateFirstTimeOpened(int isFirstTimeOpened) throws SQLException {
         final String sql = "UPDATE onboarding SET isFirstTimeOpened = ?";
-        try (PreparedStatement ps = connectionSupplier.get().prepareStatement(sql)) {
+        try (PreparedStatement ps = requireConnection().prepareStatement(sql)) {
             ps.setInt(1, isFirstTimeOpened);
             ps.executeUpdate();
         }
