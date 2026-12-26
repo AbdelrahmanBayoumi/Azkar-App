@@ -6,6 +6,7 @@ import com.bayoumi.storage.LocationsDBManager;
 import com.bayoumi.storage.repository.CountryRepository;
 import com.bayoumi.util.Logger;
 
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Objects;
 
@@ -24,7 +25,7 @@ public class Country {
 
     public static ArrayList<Country> getAll(String locale) {
         try {
-            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            final Connection con = LocationsDBManager.getInstance().con;
             return new ArrayList<>(new CountryRepository(() -> con).findAll(locale));
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getAllData()");
@@ -34,7 +35,7 @@ public class Country {
 
     public static Country getCountryFromCodeOrName(String input) {
         try {
-            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            final Connection con = LocationsDBManager.getInstance().con;
             return new CountryRepository(() -> con).findByCodeOrName(input);
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getCountryFromCodeOrName()");
@@ -45,7 +46,7 @@ public class Country {
 
     public static String getCountryNameFormCode(String code) {
         try {
-            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            final Connection con = LocationsDBManager.getInstance().con;
             return new CountryRepository(() -> con).findDisplayNameByCode(code);
         } catch (Exception ex) {
             Logger.error(null, ex, Country.class.getName() + ".getCountryNameFormCode()");

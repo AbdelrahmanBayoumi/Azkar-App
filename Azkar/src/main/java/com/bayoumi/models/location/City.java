@@ -6,6 +6,7 @@ import com.bayoumi.storage.LocationsDBManager;
 import com.bayoumi.storage.repository.CityRepository;
 import com.bayoumi.util.Logger;
 
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Objects;
 
@@ -51,7 +52,7 @@ public class City {
         * */
     public static ArrayList<City> getCitiesInCountry(String code) {
         try {
-            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            final Connection con = LocationsDBManager.getInstance().con;
             return new ArrayList<>(new CityRepository(() -> con).findByCountry(code));
         } catch (Exception ex) {
             Logger.error(null, ex, City.class.getName() + ".getCitiesInCountry()");
@@ -61,7 +62,7 @@ public class City {
 
     public static City getCityFromEngName(String englishName, String countryCode) {
         try {
-            final java.sql.Connection con = LocationsDBManager.getInstance().con;
+            final Connection con = LocationsDBManager.getInstance().con;
             return new CityRepository(() -> con).findByEnglishNameAndCountry(englishName, countryCode);
         } catch (Exception ex) {
             Logger.error(null, ex, City.class.getName() + ".getCityFromEngName()");

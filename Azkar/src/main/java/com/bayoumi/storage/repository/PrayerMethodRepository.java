@@ -17,7 +17,7 @@ public class PrayerMethodRepository extends JdbcRepository {
     }
 
     public Method findByValue(String value) throws SQLException {
-        final String sql = "SELECT * FROM prayertimes_methods WHERE value = ?";
+        final String sql = "SELECT id, arabic_name, english_name, value FROM prayertimes_methods WHERE value = ?";
         try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setString(1, value);
             try (ResultSet res = statement.executeQuery()) {
@@ -30,7 +30,7 @@ public class PrayerMethodRepository extends JdbcRepository {
     }
 
     public Method findById(int id) throws SQLException {
-        final String sql = "SELECT * FROM prayertimes_methods WHERE id = ?";
+        final String sql = "SELECT id, arabic_name, english_name, value FROM prayertimes_methods WHERE id = ?";
         try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet res = statement.executeQuery()) {
@@ -44,7 +44,7 @@ public class PrayerMethodRepository extends JdbcRepository {
 
     public List<Method> findAllWithValue() throws SQLException {
         final List<Method> methods = new ArrayList<>();
-        final String sql = "SELECT * FROM prayertimes_methods WHERE value IS NOT NULL";
+        final String sql = "SELECT id, arabic_name, english_name, value FROM prayertimes_methods WHERE value IS NOT NULL";
         try (PreparedStatement statement = requireConnection().prepareStatement(sql);
              ResultSet res = statement.executeQuery()) {
             while (res.next()) {
@@ -55,6 +55,11 @@ public class PrayerMethodRepository extends JdbcRepository {
     }
 
     private static Method mapMethod(ResultSet res) throws SQLException {
-        return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
+        return new Method(
+                res.getInt("id"),
+                res.getString("arabic_name"),
+                res.getString("english_name"),
+                res.getString("value")
+        );
     }
 }
