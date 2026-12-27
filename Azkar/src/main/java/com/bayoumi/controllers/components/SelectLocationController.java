@@ -49,7 +49,7 @@ public class SelectLocationController implements Initializable {
     private OnlineLocationResult selectedOnlineResult;
 
     @FXML
-    private Label enterCountryAndCity, statusLabel;
+    private Label enterCountryAndCity, statusLabel, manualStatusLabel;
     @FXML
     private Label searchTitleLabel, searchStatusLabel;
     @FXML
@@ -98,6 +98,7 @@ public class SelectLocationController implements Initializable {
 
     private void resetTransientUi() {
         statusLabel.setVisible(false);
+        hideManualStatus();
         hideSearchStatus();
         hideSearchResults();
         coordinatesStatusLabel.setVisible(false);
@@ -158,7 +159,6 @@ public class SelectLocationController implements Initializable {
         this.bundle = bundle;
         NodeOrientation orientation = NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir")));
         locationRoot.setNodeOrientation(orientation);
-        updateTabCornerRadii(orientation);
 
         countries.setPromptText(Utility.toUTF(bundle.getString("country")));
         cities.setPromptText(Utility.toUTF(bundle.getString("city")));
@@ -245,14 +245,9 @@ public class SelectLocationController implements Initializable {
         });
     }
 
-    private void updateTabCornerRadii(NodeOrientation orientation) {
-        boolean isRtl = orientation == NodeOrientation.RIGHT_TO_LEFT;
-        autoSelectButton.setStyle(isRtl ? "-fx-background-radius: 0 30 0 0;" : "-fx-background-radius: 30 0 0 0;");
-        coordinatesSelectButton.setStyle(isRtl ? "-fx-background-radius: 30 0 0 0;" : "-fx-background-radius: 0 30 0 0;");
-    }
-
     private void initSearchResultsList() {
         searchResultsPopup = new LocationSearchPopup(this::selectOnlineResult);
+        searchQueryField.textProperty().addListener((obs, oldVal, newVal) -> cancelPendingSearch());
         searchQueryField.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.DOWN && searchResultsPopup.isShowing()) {
                 searchResultsPopup.focusFirstItem();
@@ -262,6 +257,13 @@ public class SelectLocationController implements Initializable {
                 event.consume();
             }
         });
+    }
+
+    private void cancelPendingSearch() {
+        searchRequestId.incrementAndGet();
+        searchLocationButton.setDisable(false);
+        hideSearchResults();
+        hideSearchStatus();
     }
 
     private void initCoordinateFieldListeners() {
@@ -433,11 +435,12 @@ public class SelectLocationController implements Initializable {
 
     @FXML
     private void onSearchLocation() {
+        if (searchLocationButton.isDisable()) {
+            return;
+        }
         String query = searchQueryField.getText() != null ? searchQueryField.getText().trim() : "";
         if (query.length() < 2) {
-            searchRequestId.incrementAndGet();
-            searchLocationButton.setDisable(false);
-            hideSearchResults();
+            cancelPendingSearch();
             showSearchError(Utility.toUTF(bundle.getString("location.search.minChars")));
             return;
         }
@@ -604,9 +607,7 @@ public class SelectLocationController implements Initializable {
         setContainerVisible(coordinatesContainer, currentMode == LocationSelectionMode.COORDINATES);
 
         if (currentMode != LocationSelectionMode.ONLINE_SEARCH) {
-            searchRequestId.incrementAndGet();
-            searchLocationButton.setDisable(false);
-            hideSearchResults();
+            cancelPendingSearch();
         }
         if (currentMode == LocationSelectionMode.COORDINATES && !coordinatesDirty) {
             syncCustomCoordinateFieldsFromSettings();
@@ -659,9 +660,14 @@ public class SelectLocationController implements Initializable {
 
     @FXML
     private void onManualLocationUpdate() {
+        persistManualLocation();
+    }
+
+    private boolean persistManualLocation() {
         if (!hasValidManualSelection(countries.getValue(), cities.getValue())) {
-            return;
+            return false;
         }
+        hideManualStatus();
         prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.CITY_LIST);
         manualLatitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLatitude()));
         manualLongitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLongitude()));
@@ -671,6 +677,7 @@ public class SelectLocationController implements Initializable {
         prayerTimeSettings.setLongitude(Double.parseDouble(manualLongitude.getText()));
         syncCustomCoordinateFieldsFromSettings();
         prayerTimeSettings.handleNotifyObservers();
+        return true;
     }
 
     private void onAutoLocationUpdate() {
@@ -702,12 +709,20 @@ public class SelectLocationController implements Initializable {
                     onAutoLocationUpdate();
                     return true;
                 }
-                onManualLocationUpdate();
-                return true;
+                if (persistManualLocation()) {
+                    return true;
+                }
+                statusLabel.setText(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
+                statusLabel.setStyle(ERROR_TEXT_STYLE);
+                statusLabel.setVisible(true);
+                return false;
             case CITY_LIST:
             default:
-                onManualLocationUpdate();
-                return true;
+                if (persistManualLocation()) {
+                    return true;
+                }
+                showManualError(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
+                return false;
         }
     }
 
@@ -754,6 +769,19 @@ public class SelectLocationController implements Initializable {
         coordinatesStatusLabel.setText(text);
         coordinatesStatusLabel.setStyle(style);
         coordinatesStatusLabel.setVisible(true);
+    }
+
+    private void showManualError(String text) {
+        manualStatusLabel.setText(text);
+        manualStatusLabel.setStyle(ERROR_TEXT_STYLE);
+        manualStatusLabel.setVisible(true);
+        manualStatusLabel.setManaged(true);
+    }
+
+    private void hideManualStatus() {
+        manualStatusLabel.setText("");
+        manualStatusLabel.setVisible(false);
+        manualStatusLabel.setManaged(false);
     }
 
     private void hideSearchStatus() {
