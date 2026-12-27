@@ -24,15 +24,51 @@ public class PrayerTimesUtil {
 
         PrayerTimes prayerTimes = new PrayerTimes(coordinates, dateComponents, parameters);
         if (prayerTimeSettings.isSummerTiming()) {
-            prayerTimes.fajr.setTime(prayerTimes.fajr.getTime() + 60 * 60 * 1000);
-            prayerTimes.sunrise.setTime(prayerTimes.sunrise.getTime() + 60 * 60 * 1000);
-            prayerTimes.dhuhr.setTime(prayerTimes.dhuhr.getTime() + 60 * 60 * 1000);
-            prayerTimes.asr.setTime(prayerTimes.asr.getTime() + 60 * 60 * 1000);
-            prayerTimes.maghrib.setTime(prayerTimes.maghrib.getTime() + 60 * 60 * 1000);
-            prayerTimes.isha.setTime(prayerTimes.isha.getTime() + 60 * 60 * 1000);
+            addOneHourIfPresent(prayerTimes.fajr);
+            addOneHourIfPresent(prayerTimes.sunrise);
+            addOneHourIfPresent(prayerTimes.dhuhr);
+            addOneHourIfPresent(prayerTimes.asr);
+            addOneHourIfPresent(prayerTimes.maghrib);
+            addOneHourIfPresent(prayerTimes.isha);
         }
 
-
         return prayerTimes;
+    }
+
+    public static boolean areCoordinatesSupported(PrayerTimeSettings prayerTimeSettings,
+                                                  double latitude,
+                                                  double longitude,
+                                                  Date nowDate) {
+        final CalculationMethod method = resolveMethod(prayerTimeSettings);
+        final CalculationParameters parameters = method.getParameters();
+        parameters.madhab = prayerTimeSettings.getAsrJuristic() == 0 ? Madhab.SHAFI : Madhab.HANAFI;
+        final PrayerTimes prayerTimes = new PrayerTimes(
+                new Coordinates(latitude, longitude),
+                DateComponents.from(nowDate),
+                parameters
+        );
+        return hasAllPrayerTimes(prayerTimes);
+    }
+
+    private static CalculationMethod resolveMethod(PrayerTimeSettings prayerTimeSettings) {
+        if (prayerTimeSettings.getMethod() != null && prayerTimeSettings.getMethod().getValue() != null) {
+            return CalculationMethod.valueOf(prayerTimeSettings.getMethod().getValue());
+        }
+        return CalculationMethod.MUSLIM_WORLD_LEAGUE;
+    }
+
+    private static boolean hasAllPrayerTimes(PrayerTimes prayerTimes) {
+        return prayerTimes.fajr != null
+                && prayerTimes.sunrise != null
+                && prayerTimes.dhuhr != null
+                && prayerTimes.asr != null
+                && prayerTimes.maghrib != null
+                && prayerTimes.isha != null;
+    }
+
+    private static void addOneHourIfPresent(Date date) {
+        if (date != null) {
+            date.setTime(date.getTime() + 60L * 60L * 1000L);
+        }
     }
 }

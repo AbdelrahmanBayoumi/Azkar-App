@@ -38,11 +38,19 @@ public class Preferences extends KeyValueStore<PreferencesType> {
     }
 
 
+    private static final String PREFERENCES_PREFIX = "preferences.";
+
     public Map<String, String> getAllWithPrefix() {
-        return super.getAll("preferences.");
+        return stripSensitiveKeys(super.getAll(PREFERENCES_PREFIX));
     }
 
     public Map<String, String> getAllWithPrefixOrThrow() throws SQLException {
-        return super.getAllOrThrow("preferences.");
+        return stripSensitiveKeys(super.getAllOrThrow(PREFERENCES_PREFIX));
+    }
+
+    private static Map<String, String> stripSensitiveKeys(Map<String, String> prefs) {
+        prefs.remove(PREFERENCES_PREFIX + PreferencesType.LATITUDE.getName());
+        prefs.remove(PREFERENCES_PREFIX + PreferencesType.LONGITUDE.getName());
+        return prefs;
     }
 }

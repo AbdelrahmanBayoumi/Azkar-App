@@ -9,6 +9,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
 import javafx.stage.Window;
@@ -72,7 +73,7 @@ class LocationSearchPopup {
                 coordsLabel.getStyleClass().addAll("font-text-medium", "_11", "location-search-sub");
                 coordsLabel.setNodeOrientation(NodeOrientation.LEFT_TO_RIGHT);
                 setOnMouseClicked(event -> {
-                    if (!isEmpty() && getItem() != null) {
+                    if (event.getButton() == MouseButton.PRIMARY && !isEmpty() && getItem() != null) {
                         onSelect.accept(getItem());
                     }
                 });

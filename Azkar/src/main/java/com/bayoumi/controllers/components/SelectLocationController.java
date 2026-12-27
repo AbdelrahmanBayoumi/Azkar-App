@@ -12,6 +12,8 @@ import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.ComboBoxAutoComplete;
 import com.bayoumi.util.location.CoordinatesValidator;
+import com.bayoumi.util.prayertimes.PrayerTimesUtil;
+import com.bayoumi.util.time.Utilities;
 import com.bayoumi.util.web.IpChecker;
 import com.bayoumi.util.web.LocationSearchService;
 import com.bayoumi.util.web.LocationService;
@@ -494,11 +496,15 @@ public class SelectLocationController implements Initializable {
         if (result == null) {
             return;
         }
+        hideSearchResults();
+        if (!PrayerTimesUtil.areCoordinatesSupported(prayerTimeSettings, result.getLatitude(), result.getLongitude(), Utilities.getCurrentDate())) {
+            showSearchError(Utility.toUTF(bundle.getString("location.coordinates.unsupported")));
+            return;
+        }
         selectedOnlineResult = result;
         searchSelectedPlace.setText(result.getDisplayName());
         searchLatitude.setText(CoordinatesValidator.formatCoordinate(result.getLatitude()));
         searchLongitude.setText(CoordinatesValidator.formatCoordinate(result.getLongitude()));
-        hideSearchResults();
 
         onSearchSelectionUpdate();
         showSearchSuccess(Utility.toUTF(bundle.getString("location.search.saved")));
@@ -529,7 +535,17 @@ public class SelectLocationController implements Initializable {
     }
 
     private boolean applyCustomCoordinatesWithFeedback() {
-        if (persistValidCoordinates()) {
+        OptionalDouble latOpt = CoordinatesValidator.parseLatitude(customLatitude.getText());
+        OptionalDouble lonOpt = CoordinatesValidator.parseLongitude(customLongitude.getText());
+        if (!latOpt.isPresent() || !lonOpt.isPresent()) {
+            showCoordinatesError(Utility.toUTF(bundle.getString("location.coordinates.invalid")));
+            return false;
+        }
+        if (!PrayerTimesUtil.areCoordinatesSupported(prayerTimeSettings, latOpt.getAsDouble(), lonOpt.getAsDouble(), Utilities.getCurrentDate())) {
+            showCoordinatesError(Utility.toUTF(bundle.getString("location.coordinates.unsupported")));
+            return false;
+        }
+        if (persistValidCoordinates(latOpt.getAsDouble(), lonOpt.getAsDouble())) {
             showCoordinatesSuccess(Utility.toUTF(bundle.getString("location.coordinates.saved")));
             return true;
         }
@@ -538,18 +554,18 @@ public class SelectLocationController implements Initializable {
     }
 
     private void applyCustomCoordinatesSilently() {
-        persistValidCoordinates();
-    }
-
-    private boolean persistValidCoordinates() {
         OptionalDouble latOpt = CoordinatesValidator.parseLatitude(customLatitude.getText());
         OptionalDouble lonOpt = CoordinatesValidator.parseLongitude(customLongitude.getText());
         if (!latOpt.isPresent() || !lonOpt.isPresent()) {
-            return false;
+            return;
         }
+        if (!PrayerTimesUtil.areCoordinatesSupported(prayerTimeSettings, latOpt.getAsDouble(), lonOpt.getAsDouble(), Utilities.getCurrentDate())) {
+            return;
+        }
+        persistValidCoordinates(latOpt.getAsDouble(), lonOpt.getAsDouble());
+    }
 
-        double lat = latOpt.getAsDouble();
-        double lon = lonOpt.getAsDouble();
+    private boolean persistValidCoordinates(double lat, double lon) {
         setCoordinateFieldsText(
                 CoordinatesValidator.formatCoordinate(lat),
                 CoordinatesValidator.formatCoordinate(lon)
