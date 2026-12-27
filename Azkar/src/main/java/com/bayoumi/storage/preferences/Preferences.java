@@ -10,11 +10,14 @@ import java.util.Map;
 public class Preferences extends KeyValueStore<PreferencesType> {
     private static Preferences instance;
 
-    public synchronized static Preferences getInstance() {
+    public static synchronized Preferences getInstance() {
+        if (instance == null) {
+            instance = new Preferences();
+        }
         return instance;
     }
 
-    public static void init() throws Exception {
+    public static synchronized void init() {
         if (instance == null) {
             instance = new Preferences();
         }

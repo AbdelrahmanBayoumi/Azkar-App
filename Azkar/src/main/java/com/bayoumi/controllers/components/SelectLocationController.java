@@ -23,10 +23,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
-import javafx.geometry.Pos;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -76,8 +73,7 @@ public class SelectLocationController implements Initializable {
     private ComboBoxAutoComplete<Country> countryComboBoxAutoComplete;
     @FXML
     private VBox locationRoot, manualContainer, autoContainer, searchContainer, coordinatesContainer;
-    @FXML
-    private ListView<OnlineLocationResult> searchResultsList;
+    private LocationSearchPopup searchResultsPopup;
 
     public void setData() {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
@@ -162,6 +158,7 @@ public class SelectLocationController implements Initializable {
         this.bundle = bundle;
         NodeOrientation orientation = NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir")));
         locationRoot.setNodeOrientation(orientation);
+        updateTabCornerRadii(orientation);
 
         countries.setPromptText(Utility.toUTF(bundle.getString("country")));
         cities.setPromptText(Utility.toUTF(bundle.getString("city")));
@@ -248,45 +245,21 @@ public class SelectLocationController implements Initializable {
         });
     }
 
+    private void updateTabCornerRadii(NodeOrientation orientation) {
+        boolean isRtl = orientation == NodeOrientation.RIGHT_TO_LEFT;
+        autoSelectButton.setStyle(isRtl ? "-fx-background-radius: 0 30 0 0;" : "-fx-background-radius: 30 0 0 0;");
+        coordinatesSelectButton.setStyle(isRtl ? "-fx-background-radius: 30 0 0 0;" : "-fx-background-radius: 0 30 0 0;");
+    }
+
     private void initSearchResultsList() {
-        searchResultsList.setCellFactory(listView -> new ListCell<OnlineLocationResult>() {
-            private final Label titleLabel = new Label();
-            private final Label coordsLabel = new Label();
-            private final VBox content = new VBox(2, titleLabel, coordsLabel);
-
-            {
-                content.setAlignment(Pos.CENTER_LEFT);
-                titleLabel.getStyleClass().addAll("font-text-bold", "_14");
-                titleLabel.setWrapText(true);
-                coordsLabel.getStyleClass().addAll("font-text-medium", "_11", "location-search-sub");
-                coordsLabel.setNodeOrientation(NodeOrientation.LEFT_TO_RIGHT);
-                setOnMouseClicked(event -> {
-                    if (!isEmpty() && getItem() != null) {
-                        selectOnlineResult(getItem());
-                    }
-                });
-            }
-
-            @Override
-            protected void updateItem(OnlineLocationResult item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setGraphic(null);
-                    setText(null);
-                } else {
-                    titleLabel.setText(item.getDisplayName());
-                    coordsLabel.setText(item.getCoordinatesLabel());
-                    setGraphic(content);
-                    setText(null);
-                }
-            }
-        });
-        searchResultsList.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                OnlineLocationResult selected = searchResultsList.getSelectionModel().getSelectedItem();
-                if (selected != null) {
-                    selectOnlineResult(selected);
-                }
+        searchResultsPopup = new LocationSearchPopup(this::selectOnlineResult);
+        searchQueryField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.DOWN && searchResultsPopup.isShowing()) {
+                searchResultsPopup.focusFirstItem();
+                event.consume();
+            } else if (event.getCode() == KeyCode.ESCAPE && searchResultsPopup.isShowing()) {
+                hideSearchResults();
+                event.consume();
             }
         });
     }
@@ -483,15 +456,15 @@ public class SelectLocationController implements Initializable {
                         return;
                     }
                     searchLocationButton.setDisable(false);
+                    if (currentMode != LocationSelectionMode.ONLINE_SEARCH || !isWindowShowing()) {
+                        return;
+                    }
                     if (results.isEmpty()) {
                         hideSearchResults();
                         showSearchError(Utility.toUTF(bundle.getString("location.search.noResults")));
                     } else {
                         hideSearchStatus();
-                        searchResultsList.getItems().setAll(results);
-                        searchResultsList.setPrefHeight(Math.min(180.0, results.size() * 48.0 + 10.0));
-                        searchResultsList.setVisible(true);
-                        searchResultsList.setManaged(true);
+                        searchResultsPopup.show(searchQueryField, results, locationRoot.getEffectiveNodeOrientation());
                     }
                 });
             } catch (Exception ex) {
@@ -630,6 +603,11 @@ public class SelectLocationController implements Initializable {
         setContainerVisible(manualContainer, currentMode == LocationSelectionMode.CITY_LIST);
         setContainerVisible(coordinatesContainer, currentMode == LocationSelectionMode.COORDINATES);
 
+        if (currentMode != LocationSelectionMode.ONLINE_SEARCH) {
+            searchRequestId.incrementAndGet();
+            searchLocationButton.setDisable(false);
+            hideSearchResults();
+        }
         if (currentMode == LocationSelectionMode.COORDINATES && !coordinatesDirty) {
             syncCustomCoordinateFieldsFromSettings();
         }
@@ -760,8 +738,8 @@ public class SelectLocationController implements Initializable {
     private void showSearchStatus(String text, String style) {
         searchStatusLabel.setText(text);
         searchStatusLabel.setStyle(style);
-        searchStatusLabel.setVisible(true);
         searchStatusLabel.setManaged(true);
+        searchStatusLabel.setVisible(true);
     }
 
     private void showCoordinatesError(String text) {
@@ -779,13 +757,15 @@ public class SelectLocationController implements Initializable {
     }
 
     private void hideSearchStatus() {
+        searchStatusLabel.setText("");
         searchStatusLabel.setVisible(false);
         searchStatusLabel.setManaged(false);
     }
 
     private void hideSearchResults() {
-        searchResultsList.setVisible(false);
-        searchResultsList.setManaged(false);
+        if (searchResultsPopup != null) {
+            searchResultsPopup.hide();
+        }
     }
 
     private String formatSavedPlaceName(String city, String country) {

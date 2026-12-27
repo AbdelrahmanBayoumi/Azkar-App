@@ -57,7 +57,7 @@ public class CoordinatesValidator {
         }
 
         String[] parts = splitPair(normalized);
-        if (parts == null || parts.length != 2) {
+        if (parts.length != 2) {
             return Optional.empty();
         }
 
@@ -84,12 +84,12 @@ public class CoordinatesValidator {
         if (normalized.matches(".*\\s+.*")) {
             return splitByRegex(normalized, WHITESPACE_SPLIT);
         }
-        return null;
+        return new String[0];
     }
 
     private static String[] splitByRegex(String text, Pattern pattern) {
         String[] parts = pattern.split(text);
-        return parts.length == 2 ? parts : null;
+        return parts.length == 2 ? parts : new String[0];
     }
 
     private static OptionalDouble parseBoundedCoordinate(String rawValue, double min, double max) {

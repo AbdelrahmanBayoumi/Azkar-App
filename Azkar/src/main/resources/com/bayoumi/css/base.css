@@ -783,12 +783,20 @@ ProgressIndicator .spinner {
     -fx-background-color: derive(-fx-primary, -10%);
 }
 
-.location-search-list {
-    -fx-background-color: transparent;
-    -fx-border-color: rgba(128, 128, 128, 0.28);
+.location-search-popup {
+    -fx-background-color: -fx-secondary-text;
+    -fx-border-color: rgba(128, 128, 128, 0.30);
+    -fx-border-width: 1;
     -fx-border-radius: 12;
     -fx-background-radius: 12;
     -fx-padding: 4;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.18), 14, 0, 0, 4);
+}
+
+.location-search-list {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
 }
 
 .location-search-list .list-cell {

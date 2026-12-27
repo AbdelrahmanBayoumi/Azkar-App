@@ -7,7 +7,6 @@
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
@@ -19,7 +18,7 @@
    <children>
       <HBox style="-fx-background-radius: 30 30 0 0;" styleClass="location-tab-bar">
          <children>
-            <JFXButton fx:id="autoSelectButton" contentDisplay="LEFT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#autoSelect" style="-fx-background-radius: 30 0 0 0;" text="تلقائي" HBox.hgrow="ALWAYS">
+            <JFXButton fx:id="autoSelectButton" contentDisplay="LEFT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#autoSelect" text="تلقائي" HBox.hgrow="ALWAYS">
                <graphic>
                   <FontAwesomeIconView glyphName="CROSSHAIRS" size="14" />
                </graphic>
@@ -70,7 +69,7 @@
                   <Insets bottom="9.0" left="6.0" right="6.0" top="9.0" />
                </padding>
             </JFXButton>
-            <JFXButton fx:id="coordinatesSelectButton" contentDisplay="LEFT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#coordinatesSelect" style="-fx-background-radius: 0 30 0 0;" text="إحداثيات" HBox.hgrow="ALWAYS">
+            <JFXButton fx:id="coordinatesSelectButton" contentDisplay="LEFT" focusTraversable="false" graphicTextGap="6.0" maxWidth="1.7976931348623157E308" onAction="#coordinatesSelect" text="إحداثيات" HBox.hgrow="ALWAYS">
                <graphic>
                   <FontAwesomeIconView glyphName="COMPASS" size="14" />
                </graphic>
@@ -241,7 +240,6 @@
                         <String fx:value="_14" />
                      </styleClass>
                   </Label>
-                  <ListView fx:id="searchResultsList" managed="false" maxHeight="185.0" prefHeight="165.0" styleClass="location-search-list" visible="false" />
                   <VBox spacing="18.0">
                      <padding>
                         <Insets top="6.0" />
