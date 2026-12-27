@@ -12,8 +12,7 @@ public class PrayerTimesUtil {
     public static PrayerTimes getPrayerTimesToday(PrayerTimeSettings prayerTimeSettings, Date nowDate) {
         final Coordinates coordinates = new Coordinates(prayerTimeSettings.getLatitude(), prayerTimeSettings.getLongitude());
         final DateComponents dateComponents = DateComponents.from(nowDate);
-        final CalculationParameters parameters = CalculationMethod.valueOf(prayerTimeSettings.getMethod().getValue()).getParameters();
-        parameters.madhab = prayerTimeSettings.getAsrJuristic() == 0 ? Madhab.SHAFI : Madhab.HANAFI;
+        final CalculationParameters parameters = buildBaseParameters(prayerTimeSettings);
 
         // Adjustments
         parameters.adjustments.fajr = prayerTimeSettings.getFajrAdjustment();
@@ -40,9 +39,7 @@ public class PrayerTimesUtil {
                                                   double latitude,
                                                   double longitude,
                                                   Date nowDate) {
-        final CalculationMethod method = resolveMethod(prayerTimeSettings);
-        final CalculationParameters parameters = method.getParameters();
-        parameters.madhab = prayerTimeSettings.getAsrJuristic() == 0 ? Madhab.SHAFI : Madhab.HANAFI;
+        final CalculationParameters parameters = buildBaseParameters(prayerTimeSettings);
         final Coordinates coordinates = new Coordinates(latitude, longitude);
 
         final Calendar calendar = Calendar.getInstance();
@@ -61,6 +58,12 @@ public class PrayerTimesUtil {
             }
         }
         return true;
+    }
+
+    private static CalculationParameters buildBaseParameters(PrayerTimeSettings prayerTimeSettings) {
+        final CalculationParameters parameters = resolveMethod(prayerTimeSettings).getParameters();
+        parameters.madhab = prayerTimeSettings.getAsrJuristic() == 0 ? Madhab.SHAFI : Madhab.HANAFI;
+        return parameters;
     }
 
     private static CalculationMethod resolveMethod(PrayerTimeSettings prayerTimeSettings) {
