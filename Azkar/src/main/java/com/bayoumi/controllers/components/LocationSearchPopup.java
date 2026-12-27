@@ -19,10 +19,10 @@ import java.util.function.Consumer;
 
 class LocationSearchPopup {
     private static final double MIN_POPUP_WIDTH = 320.0;
-    private static final double MAX_LIST_HEIGHT = 220.0;
+    private static final double MAX_LIST_HEIGHT = 195.0;
     private static final double ESTIMATED_ROW_HEIGHT = 48.0;
     private static final double LIST_VERTICAL_PADDING = 4.0;
-    private static final double ANCHOR_VERTICAL_GAP = 4.0;
+    private static final double ANCHOR_VERTICAL_GAP = 2.0;
 
     private final Popup popup = new Popup();
     private final ListView<OnlineLocationResult> listView = new ListView<>();

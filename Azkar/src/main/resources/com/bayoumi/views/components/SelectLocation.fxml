@@ -260,14 +260,14 @@
                         </JFXTextField>
                         <HBox alignment="CENTER" spacing="20.0">
                            <children>
-                              <JFXTextField fx:id="searchLatitude" editable="false" labelFloat="true" promptText="خط العرض" HBox.hgrow="ALWAYS">
+                              <JFXTextField fx:id="searchLatitude" editable="false" labelFloat="true" nodeOrientation="LEFT_TO_RIGHT" promptText="خط العرض" HBox.hgrow="ALWAYS">
                                  <styleClass>
                                     <String fx:value="text-field-normal" />
                                     <String fx:value="font-text-medium" />
                                     <String fx:value="_16" />
                                  </styleClass>
                               </JFXTextField>
-                              <JFXTextField fx:id="searchLongitude" editable="false" labelFloat="true" promptText="خط الطول" HBox.hgrow="ALWAYS">
+                              <JFXTextField fx:id="searchLongitude" editable="false" labelFloat="true" nodeOrientation="LEFT_TO_RIGHT" promptText="خط الطول" HBox.hgrow="ALWAYS">
                                  <styleClass>
                                     <String fx:value="text-field-normal" />
                                     <String fx:value="font-text-medium" />
@@ -290,14 +290,14 @@
                   </Label>
                   <HBox alignment="CENTER" spacing="20.0">
                      <children>
-                        <JFXTextField fx:id="customLatitude" labelFloat="true" onAction="#onApplyCustomCoordinates" promptText="خط العرض" HBox.hgrow="ALWAYS">
+                        <JFXTextField fx:id="customLatitude" labelFloat="true" nodeOrientation="LEFT_TO_RIGHT" onAction="#onApplyCustomCoordinates" promptText="خط العرض" HBox.hgrow="ALWAYS">
                            <styleClass>
                               <String fx:value="text-field-normal" />
                               <String fx:value="font-text-medium" />
                               <String fx:value="_17" />
                            </styleClass>
                         </JFXTextField>
-                        <JFXTextField fx:id="customLongitude" labelFloat="true" onAction="#onApplyCustomCoordinates" promptText="خط الطول" HBox.hgrow="ALWAYS">
+                        <JFXTextField fx:id="customLongitude" labelFloat="true" nodeOrientation="LEFT_TO_RIGHT" onAction="#onApplyCustomCoordinates" promptText="خط الطول" HBox.hgrow="ALWAYS">
                            <styleClass>
                               <String fx:value="text-field-normal" />
                               <String fx:value="font-text-medium" />
