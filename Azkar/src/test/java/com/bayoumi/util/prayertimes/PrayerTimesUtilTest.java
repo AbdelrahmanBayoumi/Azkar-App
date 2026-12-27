@@ -5,6 +5,7 @@ import com.bayoumi.models.settings.PrayerTimeSettings;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.util.Calendar;
 import java.util.Date;
 
 import static org.junit.Assert.assertFalse;
@@ -49,5 +50,14 @@ public class PrayerTimesUtilTest {
     public void areCoordinatesSupported_returnsTrueForCairo() throws Exception {
         PrayerTimeSettings settings = buildSettings(30.0444, 31.2357, false);
         assertTrue(PrayerTimesUtil.areCoordinatesSupported(settings, 30.0444, 31.2357, new Date()));
+    }
+
+    @Test
+    public void areCoordinatesSupported_rejectsArcticLocationEvenOnEquinox() throws Exception {
+        Calendar equinox = Calendar.getInstance();
+        equinox.set(2026, Calendar.MARCH, 21, 12, 0, 0);
+        // Tromso, Norway passes on equinox but has polar day/night at solstices
+        PrayerTimeSettings settings = buildSettings(69.6492, 18.9553, false);
+        assertFalse(PrayerTimesUtil.areCoordinatesSupported(settings, 69.6492, 18.9553, equinox.getTime()));
     }
 }

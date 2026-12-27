@@ -4,6 +4,7 @@ import com.batoulapps.adhan.*;
 import com.batoulapps.adhan.data.DateComponents;
 import com.bayoumi.models.settings.PrayerTimeSettings;
 
+import java.util.Calendar;
 import java.util.Date;
 
 public class PrayerTimesUtil {
@@ -42,12 +43,24 @@ public class PrayerTimesUtil {
         final CalculationMethod method = resolveMethod(prayerTimeSettings);
         final CalculationParameters parameters = method.getParameters();
         parameters.madhab = prayerTimeSettings.getAsrJuristic() == 0 ? Madhab.SHAFI : Madhab.HANAFI;
-        final PrayerTimes prayerTimes = new PrayerTimes(
-                new Coordinates(latitude, longitude),
+        final Coordinates coordinates = new Coordinates(latitude, longitude);
+
+        final Calendar calendar = Calendar.getInstance();
+        calendar.setTime(nowDate);
+        final int year = calendar.get(Calendar.YEAR);
+
+        // Polar circle locations can pass near an equinox yet lack sunrise/sunset at a solstice.
+        final DateComponents[] checkDates = new DateComponents[]{
                 DateComponents.from(nowDate),
-                parameters
-        );
-        return hasAllPrayerTimes(prayerTimes);
+                new DateComponents(year, 6, 21),
+                new DateComponents(year, 12, 21)
+        };
+        for (DateComponents dateComponents : checkDates) {
+            if (!hasAllPrayerTimes(new PrayerTimes(coordinates, dateComponents, parameters))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static CalculationMethod resolveMethod(PrayerTimeSettings prayerTimeSettings) {
