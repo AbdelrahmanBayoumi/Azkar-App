@@ -89,7 +89,7 @@ public class PrayerTimeSettingsController implements Initializable, SettingsInte
     @Override
     public void saveToDB() {
         try {
-            // if auto calc is selected but values is not valid, then => set manual select = true;
+            ((SelectLocationController) Loader.getInstance().getController(Locations.SelectLocation)).commitPendingChangesIfValid();
             ChooseAudioController.stopIfPlaying();
         } catch (Exception e) {
             Logger.error(null, e, getClass().getName() + ".saveToDB()");
