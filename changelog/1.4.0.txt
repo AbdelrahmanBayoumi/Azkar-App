@@ -1,0 +1,37 @@
+■ الميزات الجديدة:
+
+- إضافة التقويم الهجري الشهري عند الضغط على التاريخ الهجري في الشاشة الرئيسية، مع تمييز أيام المناسبات الإسلامية.
+- إضافة شاشة المناسبات الإسلامية القادمة مع عداد تنازلي لكل مناسبة.
+- إمكانية إغلاق نافذة أذكار الصباح والمساء تلقائيًا بعد إتمام الأذكار (مع خيار للتحكم بها في الإعدادات).
+- إضافة خيار "عشوائي" لمكان ظهور إشعارات الأذكار على الشاشة.
+- إضافة زر "حذف الكل" في شاشة الأذكار المطلقة.
+- إضافة زر حذف لكل ملف صوتي مخصص للأذان في قائمة الأذان.
+- عرض تفاصيل طريقة حساب مواقيت الصلاة (زاوية الفجر والعشاء) عند الوقوف على أيقونة المعلومات.
+- دعم التحديث التلقائي الصامت في الخلفية وإضافة خيار "تخطي هذا الإصدار" في نافذة التحديثات.
+
+■ التحسينات والإصلاحات:
+
+- تحديث قاعدة بيانات المدن: دول ومدن أكثر، وأسماء عربية أكثر.
+- إصلاح ظهور رسالة "التطبيق يعمل بالفعل" بشكل غير صحيح عند بدء التشغيل.
+- تحديث بيانات المناطق الزمنية لضبط مواقيت الصلاة بدقة (مثل المغرب).
+- تحسين استقرار التطبيق وتجربة عرض الإشعارات والنوافذ المنبثقة.
+
+------------------
+
+■ New Features:
+
+- Added a monthly Hijri Calendar (click the Hijri date on the Home screen) with highlighted Islamic event days.
+- Added an Upcoming Islamic Events screen with a countdown for each occasion.
+- Added automatic closing for Morning and Evening Azkar upon completion (configurable in settings).
+- Added a "Random" screen position option for Azkar notifications.
+- Added a "Delete All" button in the Absolute Azkar screen.
+- Added a delete button for each uploaded custom Adhan audio file.
+- Added prayer calculation method details (Fajr and Isha angles) when hovering over the info icon.
+- Added silent background auto-updates and a "Skip This Version" option in the update dialog.
+
+■ Improvements & Fixes:
+
+- Updated the locations database with more countries, cities, and Arabic names.
+- Fixed a false "already running" message on startup.
+- Updated timezone data for accurate prayer times (including Morocco).
+- Improved overall app stability and popup/notification behavior.

@@ -1,13 +1,19 @@
 package com.bayoumi.storage;
 
+import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
+import io.sentry.Sentry;
+import io.sentry.SentryLevel;
 
+import java.io.File;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Generic key–value store backed by a table of (key TEXT PRIMARY KEY, value TEXT).
@@ -15,6 +21,7 @@ import java.util.Map;
  * @param <K> any Enum whose name() is used as the key.
  */
 public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
+    private static final AtomicBoolean SQLITE_FULL_REPORTED = new AtomicBoolean(false);
     private final String tableName;
     private final Class<K> keyClass;
 
@@ -27,16 +34,18 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     private void createTableIfNeeded() {
         try {
             // 1) ensure the table exists
-            DatabaseManager.getInstance()
+            try (PreparedStatement ps = DatabaseManager.getInstance()
                     .con
-                    .prepareStatement("CREATE TABLE IF NOT EXISTS " + tableName + " ( key TEXT PRIMARY KEY, value TEXT );")
-                    .execute();
+                    .prepareStatement("CREATE TABLE IF NOT EXISTS " + tableName + " ( key TEXT PRIMARY KEY, value TEXT );")) {
+                ps.execute();
+            }
 
             // 2) then ensure an index on `key` for faster lookups
-            DatabaseManager.getInstance()
+            try (PreparedStatement ps = DatabaseManager.getInstance()
                     .con
-                    .prepareStatement("CREATE INDEX IF NOT EXISTS idx_" + tableName + "_key ON " + tableName + "(key);")
-                    .execute();
+                    .prepareStatement("CREATE INDEX IF NOT EXISTS idx_" + tableName + "_key ON " + tableName + "(key);")) {
+                ps.execute();
+            }
         } catch (Exception ex) {
             throw new RuntimeException("Failed to init table or index on " + tableName, ex);
         }
@@ -53,11 +62,12 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     private boolean exists(K key) {
-        try {
-            final String sql = "SELECT 1 FROM " + tableName + " WHERE key=?";
-            final PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
+        final String sql = "SELECT 1 FROM " + tableName + " WHERE key=?";
+        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
             ps.setString(1, key.getName());
-            return ps.executeQuery().next();
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         } catch (Exception ex) {
             Logger.error("Exists check failed on " + tableName, ex, getClass().getName() + ".exists()");
         }
@@ -65,43 +75,70 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     private void insert(K key, String value) {
-        try {
-            final String sql = "INSERT INTO " + tableName + " (key,value) VALUES(?,?)";
-            final PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
+        final String sql = "INSERT INTO " + tableName + " (key,value) VALUES(?,?)";
+        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
             ps.setString(1, key.getName());
             ps.setString(2, value);
             ps.executeUpdate();
         } catch (Exception ex) {
-            Logger.error("Insert failed on " + tableName, ex, getClass().getName() + ".insert()");
+            handleWriteError("insert", ex);
         }
     }
 
     private void update(K key, String value) {
-        try {
-            final String sql = "UPDATE " + tableName + " SET value=? WHERE key=?";
-            final PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
+        final String sql = "UPDATE " + tableName + " SET value=? WHERE key=?";
+        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
             ps.setString(1, value);
             ps.setString(2, key.getName());
             ps.executeUpdate();
         } catch (Exception ex) {
-            Logger.error("Update failed on " + tableName, ex, getClass().getName() + ".update()");
+            handleWriteError("update", ex);
         }
     }
 
-    protected abstract List<K> getKeysThatDoNotAllowedToHaveEmptyValues();
+    private void handleWriteError(String op, Exception ex) {
+        if (ex.getMessage() != null && ex.getMessage().contains("SQLITE_FULL")) {
+            final File dbFile = new File(Constants.assetsPath + "/db/data.db");
+            final File parentDir = dbFile.getParentFile();
+            final long dbSize = dbFile.exists() ? dbFile.length() : -1L;
+            final long usableSpace = parentDir != null ? parentDir.getUsableSpace() : dbFile.getUsableSpace();
+            Logger.debug(String.format("[KeyValueStore] SQLITE_FULL on %s.%s (dbSize=%d, usableSpace=%d)",
+                    tableName, op, dbSize, usableSpace));
+            if (SQLITE_FULL_REPORTED.compareAndSet(false, true)) {
+                Sentry.withScope(scope -> {
+                    scope.setLevel(SentryLevel.WARNING);
+                    scope.setTag("table", tableName);
+                    scope.setExtra("db_size_bytes", String.valueOf(dbSize));
+                    scope.setExtra("usable_space_bytes", String.valueOf(usableSpace));
+                    Sentry.captureMessage("SQLITE_FULL during " + op + " on " + tableName, SentryLevel.WARNING);
+                });
+            }
+            return;
+        }
+        Logger.error(op + " failed on " + tableName, ex, getClass().getName() + "." + op + "()");
+    }
+
+    protected abstract List<K> getKeysAllowedToHaveEmptyValues();
 
     public String get(K key, String defaultValue) {
+        final String sql = "SELECT value FROM " + tableName + " WHERE key=?";
+        boolean found = false;
+        String value = null;
         try {
-            final String sql = "SELECT value FROM " + tableName + " WHERE key=?";
-            final PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
-            ps.setString(1, key.getName());
-            final ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                final String value = rs.getString("value");
+            try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
+                ps.setString(1, key.getName());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        found = true;
+                        value = rs.getString("value");
+                    }
+                }
+            }
 
+            if (found) {
                 // If the retrieved value is empty, and the key is not allowed to have an empty value,
                 // update the stored value to the default since empty strings are not permitted.
-                if (value != null && value.isEmpty() && !getKeysThatDoNotAllowedToHaveEmptyValues().contains(key)) {
+                if (value != null && value.isEmpty() && !getKeysAllowedToHaveEmptyValues().contains(key)) {
                     update(key, defaultValue);
                     return defaultValue;
                 }
@@ -121,9 +158,9 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
 
     public Map<K, String> getAllValues() {
         final Map<K, String> map = new EnumMap<>(keyClass);
-        try {
-            final String sql = "SELECT key,value FROM " + tableName;
-            final ResultSet rs = DatabaseManager.getInstance().con.prepareStatement(sql).executeQuery();
+        final String sql = "SELECT key,value FROM " + tableName;
+        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 final String keyName = rs.getString("key");
                 for (K k : keyClass.getEnumConstants()) {
@@ -144,15 +181,22 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     protected Map<String, String> getAll(String keyPrefix) {
-        final Map<String, String> map = new HashMap<>();
         try {
-            final String sql = "SELECT key,value FROM " + tableName;
-            final ResultSet rs = DatabaseManager.getInstance().con.prepareStatement(sql).executeQuery();
+            return getAllOrThrow(keyPrefix);
+        } catch (Exception ex) {
+            Logger.error("getAll failed on " + tableName, ex, getClass().getName() + ".getAll()");
+            return new HashMap<>();
+        }
+    }
+
+    protected Map<String, String> getAllOrThrow(String keyPrefix) throws SQLException {
+        final Map<String, String> map = new HashMap<>();
+        final String sql = "SELECT key,value FROM " + tableName;
+        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 map.put(keyPrefix + rs.getString("key"), rs.getString("value"));
             }
-        } catch (Exception ex) {
-            Logger.error("getAll failed on " + tableName, ex, getClass().getName() + ".getAll()");
         }
         return map;
     }

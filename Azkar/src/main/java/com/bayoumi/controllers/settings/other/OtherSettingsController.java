@@ -106,6 +106,7 @@ public class OtherSettingsController implements Initializable, SettingsInterface
 
             format24Toggle.setSelected(settings.getEnable24Format());
             minimizeAtStartToggle.setSelected(settings.getMinimized());
+
             darkThemeToggle.setSelected(settings.getNightMode());
 
             version.setText(Constants.VERSION);
@@ -200,7 +201,7 @@ public class OtherSettingsController implements Initializable, SettingsInterface
                     Platform.runLater(() -> BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, Utility.toUTF(this.bundle.getString("thereAreNoNewUpdates")), bundle));
                     break;
                 case 1:
-                    UpdateHandler.getInstance().showInstallPrompt();
+                    UpdateHandler.getInstance().showInstallPrompt(false);
                     break;
                 case -1:
                     Logger.info(getClass().getName() + ".checkForUpdate(): " + "error => only installers and single bundle archives on macOS are supported for background updates");

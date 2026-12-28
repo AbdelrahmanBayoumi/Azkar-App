@@ -1,14 +1,17 @@
 package com.bayoumi.models.settings;
 
 import com.bayoumi.models.Muezzin;
+import com.bayoumi.models.location.LocationSelectionMode;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.PrayerMethodRepository;
 import com.bayoumi.storage.preferences.Preferences;
 import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.util.Logger;
 import javafx.util.StringConverter;
 
 import java.sql.ResultSet;
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Observable;
 
 public class PrayerTimeSettings extends Observable {
@@ -22,6 +25,7 @@ public class PrayerTimeSettings extends Observable {
     private double longitude;
     private String adhanAudio;
     private boolean isManualLocationSelected;
+    private LocationSelectionMode locationSelectionMode;
     private int fajrAdjustment;
     private int sunriseAdjustment;
     private int dhuhrAdjustment;
@@ -45,6 +49,10 @@ public class PrayerTimeSettings extends Observable {
         this.longitude = Preferences.getInstance().getDouble(PreferencesType.LONGITUDE);
         this.adhanAudio = Preferences.getInstance().get(PreferencesType.ADHAN_AUDIO);
         this.isManualLocationSelected = Preferences.getInstance().getBoolean(PreferencesType.IS_MANUAL_LOCATION_SELECTED);
+        this.locationSelectionMode = LocationSelectionMode.fromPreference(
+                Preferences.getInstance().get(PreferencesType.LOCATION_SELECTION_MODE),
+                this.isManualLocationSelected
+        );
         this.fajrAdjustment = Preferences.getInstance().getInt(PreferencesType.FAJR_ADJUSTMENT);
         this.sunriseAdjustment = Preferences.getInstance().getInt(PreferencesType.SUNRISE_ADJUSTMENT);
         this.dhuhrAdjustment = Preferences.getInstance().getInt(PreferencesType.DHUHR_ADJUSTMENT);
@@ -172,6 +180,27 @@ public class PrayerTimeSettings extends Observable {
         isManualLocationSelected = manualLocationSelected;
         // 2. save value to DB
         Preferences.getInstance().set(PreferencesType.IS_MANUAL_LOCATION_SELECTED, manualLocationSelected + "");
+        // 3. keep locationSelectionMode in sync
+        if (!manualLocationSelected) {
+            this.locationSelectionMode = LocationSelectionMode.AUTO;
+            Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, LocationSelectionMode.AUTO.name());
+        } else if (this.locationSelectionMode == null || this.locationSelectionMode == LocationSelectionMode.AUTO) {
+            this.locationSelectionMode = LocationSelectionMode.CITY_LIST;
+            Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, LocationSelectionMode.CITY_LIST.name());
+        }
+    }
+
+    public LocationSelectionMode getLocationSelectionMode() {
+        return locationSelectionMode != null ? locationSelectionMode : LocationSelectionMode.CITY_LIST;
+    }
+
+    public void setLocationSelectionMode(LocationSelectionMode mode) {
+        LocationSelectionMode resolved = mode != null ? mode : LocationSelectionMode.CITY_LIST;
+        this.locationSelectionMode = resolved;
+        Preferences.getInstance().set(PreferencesType.LOCATION_SELECTION_MODE, resolved.name());
+        boolean manualFlag = resolved.isManualFlag();
+        this.isManualLocationSelected = manualFlag;
+        Preferences.getInstance().set(PreferencesType.IS_MANUAL_LOCATION_SELECTED, manualFlag + "");
     }
 
     public int getFajrAdjustment() {
@@ -246,6 +275,7 @@ public class PrayerTimeSettings extends Observable {
                 ", longitude=" + longitude +
                 ", adhanAudio='" + adhanAudio + '\'' +
                 ", isManualLocationSelected=" + isManualLocationSelected +
+                ", locationSelectionMode=" + locationSelectionMode +
                 ", fajrAdjustment=" + fajrAdjustment +
                 ", sunriseAdjustment=" + sunriseAdjustment +
                 ", asrAdjustment=" + asrAdjustment +
@@ -287,10 +317,7 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByValue(String value) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value = '" + value + "'").executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findByValue(value);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByValue()");
             }
@@ -299,27 +326,20 @@ public class PrayerTimeSettings extends Observable {
 
         public static Method getMethodByID(int id) {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE id = " + id).executeQuery();
-                if (res.next()) {
-                    return new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findById(id);
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getMethodByID()");
             }
             return null;
         }
 
-        public static ArrayList<Method> getListOfMethods() {
-            ArrayList<Method> methods = new ArrayList<>();
+        public static List<Method> getListOfMethods() {
             try {
-                ResultSet res = DatabaseManager.getInstance().con.prepareStatement("SELECT * FROM prayertimes_methods WHERE value IS NOT NULL;").executeQuery();
-                while (res.next()) {
-                    methods.add(new Method(res.getInt(1), res.getString(2), res.getString(3), res.getString(4)));
-                }
+                return new PrayerMethodRepository(() -> DatabaseManager.getInstance().con).findAllWithValue();
             } catch (Exception ex) {
                 Logger.error(null, ex, Method.class.getName() + ".getListOfMethods()");
             }
-            return methods;
+            return Collections.emptyList();
         }
 
         @Override

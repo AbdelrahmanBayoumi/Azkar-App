@@ -6,7 +6,7 @@ import com.bayoumi.controllers.components.SelectLocationController;
 import com.bayoumi.controllers.components.audio.ChooseAudioController;
 import com.bayoumi.controllers.components.audio.ChooseAudioUtil;
 import com.bayoumi.models.settings.*;
-import com.bayoumi.repositry.OnboardingRepository;
+import com.bayoumi.storage.repository.OnboardingRepository;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.ScrollHandler;
@@ -114,21 +114,8 @@ public class OnboardingController implements Initializable {
         final PrayerCalculationsController calculationsController = (PrayerCalculationsController) Loader.getInstance().getController(Locations.PrayerCalculations);
         final SelectLocationController selectLocationController = (SelectLocationController) Loader.getInstance().getController(Locations.SelectLocation);
 
-        // TODO: remove this duplicated code
-        boolean isManualSelected = prayerTimeSettings.isManualLocationSelected();
-        if (!isManualSelected && selectLocationController.isAutoDetectionValid()) {
-            prayerTimeSettings.setCountry(selectLocationController.autoCountry.getText());
-            prayerTimeSettings.setCity(selectLocationController.autoCity.getText());
-            prayerTimeSettings.setLatitude(Double.parseDouble(selectLocationController.autoLatitude.getText()));
-            prayerTimeSettings.setLongitude(Double.parseDouble(selectLocationController.autoLongitude.getText()));
-        } else {
-            if (!isManualSelected) {
-                prayerTimeSettings.setManualLocationSelected(true);
-            }
-            prayerTimeSettings.setCountry(selectLocationController.countries.getValue().getCode());
-            prayerTimeSettings.setCity(selectLocationController.cities.getValue().getEnglishName());
-            prayerTimeSettings.setLatitude(Double.parseDouble(selectLocationController.manualLatitude.getText()));
-            prayerTimeSettings.setLongitude(Double.parseDouble(selectLocationController.manualLongitude.getText()));
+        if (!selectLocationController.saveSelectedLocation()) {
+            return;
         }
 
         prayerTimeSettings.setMethod(calculationsController.methodComboBox.getValue());

@@ -20,6 +20,7 @@ public enum PreferencesType implements KeyValueDefault {
     LATITUDE("latitude", "27.556363"),
     LONGITUDE("longitude", "30.807579"),
     IS_MANUAL_LOCATION_SELECTED("IS_MANUAL_LOCATION_SELECTED", "true"),
+    LOCATION_SELECTION_MODE("location_selection_mode", "UNSET"),
     ADHAN_AUDIO("adhan_audio", "adhan-abdulbasit-abdusamad.mp3"),
 
     // ======= Azkar Settings =======
@@ -42,6 +43,7 @@ public enum PreferencesType implements KeyValueDefault {
     MAGHRIB_ADJUSTMENT("maghrib_adjustment", "0"),
     ISHAA_ADJUSTMENT("isha_adjustment", "0"),
     TIMED_AZKAR_FONT_SIZE("timed_azkar_font_size", "23"),
+    CLOSE_TIMED_AZKAR_ON_COMPLETION("close_timed_azkar_on_completion", "true"),
     TIMED_AZKAR_DATA_VERSION("timed_azkar_data_version", "0.0.0"),
     IS_PRAYERS_REMINDER_STOPPED("is_prayers_reminder_stopped", "false"),
 
@@ -52,6 +54,7 @@ public enum PreferencesType implements KeyValueDefault {
     ENABLE_24_FORMAT("enable_24_format", "false"),
     MINIMIZED("minimized", "false"),
     AUTOMATIC_CHECK_FOR_UPDATES("automatic_check_for_updates", "true"),
+    SKIPPED_UPDATE_VERSION("skipped_update_version", ""),
     SEND_USAGE_DATA("send_usage_data", "true"),
     APP_VERSION("app_version", "0"),
     WEEK_START("week_start", Instant.EPOCH.toString());

@@ -1,6 +1,7 @@
 package com.bayoumi.services.update;
 
 import com.bayoumi.models.UpdateInfo;
+import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.gui.BuilderUI;
@@ -13,6 +14,8 @@ import com.install4j.api.update.UpdateDescriptorEntry;
 import javafx.application.Platform;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
@@ -89,17 +92,46 @@ public class UpdateHandler {
         return 1;
     }
 
-    public void showInstallPrompt() {
+    public void showInstallPrompt(boolean automatic) {
         Platform.runLater(() -> {
-            String version;
             try {
-                version = Variables.getCompilerVariable("sys.version");
+                String version;
+                try {
+                    version = Variables.getCompilerVariable("sys.version");
+                } catch (Exception ex) {
+                    Logger.info(getClass().getName() + ".showInstallPrompt(): " + "error => cannot get sys.version");
+                    version = Constants.VERSION;
+                }
+
+                UpdateInfo currentUpdateInfo = updateInfo;
+                String offeredVersion = currentUpdateInfo != null ? currentUpdateInfo.getVersion() : null;
+                String skippedVersion = Settings.getInstance().getSkippedUpdateVersion();
+                if (automatic && UpdateSkipPolicy.shouldHideAutomaticPrompt(skippedVersion, offeredVersion)) {
+                    Logger.info(getClass().getName() + ".showInstallPrompt(): skipping update prompt for version " + offeredVersion);
+                    return;
+                }
+
+                // Stale skip cleanup: when an automatic check finds a version newer than the skipped one, clear it.
+                if (automatic && UpdateSkipPolicy.shouldClearSkippedVersion(skippedVersion, offeredVersion)) {
+                    Settings.getInstance().setSkippedUpdateVersion("");
+                }
+
+                UpdateDecision decision = BuilderUI.showUpdateDetails(currentUpdateInfo, version);
+                switch (decision) {
+                    case UPDATE:
+                        new Thread(() -> UpdateHandler.getInstance().install()).start();
+                        break;
+                    case SKIP:
+                        if (!UpdateSkipPolicy.isBlank(offeredVersion)) {
+                            Settings.getInstance().setSkippedUpdateVersion(offeredVersion);
+                        }
+                        break;
+                    case LATER:
+                    default:
+                        break;
+                }
             } catch (Exception ex) {
-                Logger.info(getClass().getName() + ".showInstallPrompt(): " + "error => cannot get sys.version");
-                version = Constants.VERSION;
-            }
-            if (BuilderUI.showUpdateDetails(UpdateHandler.getInstance().getUpdateInfo(), version)) {
-                new Thread(() -> UpdateHandler.getInstance().install()).start();
+                Logger.error(null, ex, getClass().getName() + ".showInstallPrompt()");
             }
         });
     }
@@ -114,15 +146,28 @@ public class UpdateHandler {
             Logger.info("Nothing to install. No valid update available.");
             return;
         }
+        Path downloadDir = null;
         try {
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "New update found");
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "Current Version: " + Constants.VERSION);
             Logger.info(UpdateHandler.class.getName() + ".install(): " + "New Version: " + UpdateHandler.getInstance().getUpdateInfo());
             Logger.info(UpdateHandler.class.getName() + "Launching updater on local desktop.");
 
-            ApplicationLauncher.launchApplication(UPDATE_APPLICATION_ID, null, false, new ApplicationLauncher.Callback() {
+            downloadDir = Files.createTempDirectory("azkar-update-");
+            ApplicationLauncher.launchApplication(UPDATE_APPLICATION_ID,
+                    new String[]{
+                            "-q",
+                            "-splash", "Installing",
+                            "-VupdaterDownloadLocation=" + downloadDir.toAbsolutePath()
+                    },
+                    false, new ApplicationLauncher.Callback() {
                         public void exited(int exitValue) {
-                            Logger.info("Launcher exited.");
+                            Logger.info("Launcher exited with code: " + exitValue);
+                            if (exitValue != 0) {
+                                Logger.error("Updater exited with non-zero code: " + exitValue,
+                                        new IllegalStateException("Updater exited with code " + exitValue),
+                                        UpdateHandler.class.getName() + ".install()");
+                            }
                         }
 
                         public void prepareShutdown() {
@@ -131,7 +176,14 @@ public class UpdateHandler {
                     }
             );
         } catch (IOException ex) {
-            Logger.info("Error while updating: " + ex.getMessage());
+            if (downloadDir != null) {
+                try {
+                    Files.deleteIfExists(downloadDir);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup of empty temp directory on launch failure
+                }
+            }
+            Logger.error("Error while launching updater", ex, UpdateHandler.class.getName() + ".install()");
         }
     }
 

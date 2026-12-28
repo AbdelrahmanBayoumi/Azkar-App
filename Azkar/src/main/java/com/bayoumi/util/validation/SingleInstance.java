@@ -2,15 +2,16 @@ package com.bayoumi.util.validation;
 
 import com.bayoumi.util.Logger;
 import javafx.application.Platform;
-import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.Scanner;
 
 /**
  * @author Bayoumi
@@ -19,6 +20,7 @@ public class SingleInstance {
 
     private static SingleInstance singleInstance = null;
     private final int PORT = 12347;
+    private static final String REPLY = "AZKAR";
     private ServerSocket server;
     private Stage currentStage;
 
@@ -43,12 +45,12 @@ public class SingleInstance {
 
     private void singleInstanceApplicationCheck() {
         try {
-            InetAddress localAddress = InetAddress.getLocalHost();
-            Logger.debug("InetAddress.getLocalHost(): " + localAddress + ":" + PORT);
+            InetAddress localAddress = InetAddress.getLoopbackAddress();
+            Logger.debug("Single instance address: " + localAddress + ":" + PORT);
             server = new ServerSocket(PORT, 1, localAddress);
             Logger.debug("Server Online ...");
             // listen to other Instances
-            new Thread(() -> {
+            Thread listener = new Thread(() -> {
                 try {
                     while (true) {
                         Socket serverClient = server.accept();  //server accept the client connection request
@@ -57,22 +59,30 @@ public class SingleInstance {
                 } catch (Exception ex) {
                     Logger.error("Error in => listen to other Instances", ex, getClass().getName() + ".singleInstanceApplicationCheck()");
                 }
-            }).start();
+            }, "single-instance-listener");
+            listener.setDaemon(true);
+            listener.start();
         } catch (IOException iOException) {
-            // port is taken -> there is a running instance
-            // notify the running instance to be on Top
-            sendToServer();
+            // port is taken -> maybe there is a running instance, notify it to be on Top
+            if (notifyRunningInstance(InetAddress.getLoopbackAddress(), PORT)) {
+                System.exit(0);
+            }
+            // nobody answered: the lock could not be taken for another reason, so don't block the app
+            Logger.error("Could not bind port " + PORT + " and no Azkar instance answered, starting anyway",
+                    iOException, getClass().getName() + ".singleInstanceApplicationCheck()");
         } catch (Exception ex) {
-            Platform.runLater(this::showAlreadyRunningError);
+            Logger.error("Single instance check failed, starting anyway", ex, getClass().getName() + ".singleInstanceApplicationCheck()");
         }
     }
 
     private void listenToInstance(Socket serverClient) {
-        try {
-            String clientMessage;
-            Scanner scan = new Scanner(serverClient.getInputStream());
-            while (scan.hasNext()) {
-                clientMessage = scan.next();
+        try (Socket client = serverClient) {
+            client.setSoTimeout(2000); // a silent client must not block the accept loop
+            BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream()));
+            PrintWriter out = new PrintWriter(client.getOutputStream(), true);
+            String clientMessage = in.readLine();
+            if (clientMessage != null) {
+                out.println(REPLY); // lets the other instance know we are Azkar, not an unrelated program
                 Logger.debug("Other Instance: " + clientMessage);
                 Platform.runLater(this::openCurrentStage);
             }
@@ -81,31 +91,22 @@ public class SingleInstance {
         }
     }
 
-    private void sendToServer() {
-        try {
-            final Socket socket = new Socket(InetAddress.getLocalHost(), PORT);
+    /**
+     * @return true if a running Azkar instance answered, false if nothing or another program is on the port
+     */
+    static boolean notifyRunningInstance(InetAddress address, int port) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(address, port), 2000);
             Logger.debug("Connection Success ...");
-            try {
-                PrintWriter pw = new PrintWriter(socket.getOutputStream(), true);
-                String clientMessage = "1";
-                pw.println(clientMessage);
-                System.exit(0);
-            } catch (Exception e) {
-                Logger.error("Exception in sending to server", e, getClass().getName() + "sendToServer()");
-            }
+            socket.setSoTimeout(2000);
+            PrintWriter pw = new PrintWriter(socket.getOutputStream(), true);
+            pw.println("1");
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            return REPLY.equals(in.readLine());
         } catch (Exception e) {
-            Logger.error("Exception in Connecting to server : ", e, getClass().getName() + "sendToServer()");
-            Platform.runLater(this::showAlreadyRunningError);
+            Logger.error("Exception in Connecting to server : ", e, SingleInstance.class.getName() + ".notifyRunningInstance()");
+            return false;
         }
-    }
-
-    private void showAlreadyRunningError() {
-        // catch anything unexpected !
-        Logger.debug("Program already running, exiting");
-        Alert warning = new Alert(Alert.AlertType.WARNING);
-        warning.setHeaderText("Program already running, exiting");
-        warning.showAndWait();
-        System.exit(0);
     }
 
     public void openCurrentStage() {
