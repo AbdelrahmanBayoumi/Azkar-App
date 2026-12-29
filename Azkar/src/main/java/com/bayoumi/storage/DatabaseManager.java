@@ -8,11 +8,29 @@ import org.flywaydb.core.Flyway;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 public class DatabaseManager {
 
+    private static final Set<Connection> COMPROMISED_CONNECTIONS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     private static DatabaseManager databaseManager = null;
     public Connection con = null;
+
+    public static void markConnectionCompromised(Connection connection) {
+        if (connection != null) {
+            COMPROMISED_CONNECTIONS.add(connection);
+        }
+    }
+
+    public static void ensureConnectionUsable(Connection connection, String connectionLabel) throws SQLException {
+        if (COMPROMISED_CONNECTIONS.contains(connection)) {
+            throw new SQLException(connectionLabel + " connection has an uncertain transaction state and must be recreated");
+        }
+    }
 
     private DatabaseManager() {
     }

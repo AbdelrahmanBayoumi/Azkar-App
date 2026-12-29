@@ -1,16 +1,12 @@
 package com.bayoumi.storage.repository;
 
+import com.bayoumi.storage.DatabaseManager;
+
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Collections;
-import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
 abstract class JdbcRepository {
-
-    private static final Set<Connection> COMPROMISED_CONNECTIONS =
-            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     @FunctionalInterface
     protected interface SqlFunction<T, R> {
@@ -39,9 +35,7 @@ abstract class JdbcRepository {
     }
 
     private void ensureUsable(Connection con) throws SQLException {
-        if (COMPROMISED_CONNECTIONS.contains(con)) {
-            throw new SQLException(connectionLabel + " connection has an uncertain transaction state and must be recreated");
-        }
+        DatabaseManager.ensureConnectionUsable(con, connectionLabel);
     }
 
     protected <R> R withConnection(SqlFunction<Connection, R> action) throws SQLException {
@@ -74,7 +68,7 @@ abstract class JdbcRepository {
                     try {
                         con.setAutoCommit(false);
                     } catch (Throwable startEx) {
-                        COMPROMISED_CONNECTIONS.add(con);
+                        DatabaseManager.markConnectionCompromised(con);
                         throw startEx;
                     }
                     startedTransaction = true;
@@ -93,7 +87,7 @@ abstract class JdbcRepository {
                         con.rollback();
                         rollbackSucceeded = true;
                     } catch (Throwable rollbackEx) {
-                        COMPROMISED_CONNECTIONS.add(con);
+                        DatabaseManager.markConnectionCompromised(con);
                         ex.addSuppressed(rollbackEx);
                     }
                 }
@@ -104,7 +98,7 @@ abstract class JdbcRepository {
                     try {
                         con.setAutoCommit(true);
                     } catch (Throwable restoreEx) {
-                        COMPROMISED_CONNECTIONS.add(con);
+                        DatabaseManager.markConnectionCompromised(con);
                         if (primaryException != null) {
                             primaryException.addSuppressed(restoreEx);
                         } else {

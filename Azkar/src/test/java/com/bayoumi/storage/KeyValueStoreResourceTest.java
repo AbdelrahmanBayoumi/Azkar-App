@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 
 public class KeyValueStoreResourceTest {
 
@@ -169,6 +170,50 @@ public class KeyValueStoreResourceTest {
 
         try (Statement stmt = rawConnection.createStatement()) {
             stmt.execute("DROP TABLE test_kv_store");
+        }
+    }
+
+    @Test
+    public void keyValueStore_rejectsCompromisedConnection() throws Exception {
+        File dbFile = new File(tempFolder.getRoot(), "kv_compromised.db");
+        rawConnection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+        AtomicInteger openStatements = new AtomicInteger();
+        AtomicInteger openResultSets = new AtomicInteger();
+        Connection tracked = trackingConnection(rawConnection, openStatements, openResultSets);
+
+        Field instanceField = DatabaseManager.class.getDeclaredField("databaseManager");
+        instanceField.setAccessible(true);
+        originalInstance = (DatabaseManager) instanceField.get(null);
+        originalConnection = originalInstance != null ? originalInstance.con : null;
+
+        Constructor<DatabaseManager> ctor = DatabaseManager.class.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        DatabaseManager fakeManager = ctor.newInstance();
+        fakeManager.con = tracked;
+        instanceField.set(null, fakeManager);
+        swapped = true;
+
+        TestKeyValueStore store = new TestKeyValueStore();
+        store.set(TestKey.ALPHA, "before");
+        assertEquals("before", store.get(TestKey.ALPHA));
+
+        DatabaseManager.markConnectionCompromised(tracked);
+
+        // Writes must be blocked before touching the compromised connection.
+        store.set(TestKey.ALPHA, "after");
+        try (PreparedStatement ps = rawConnection.prepareStatement("SELECT value FROM test_kv_store WHERE key = ?")) {
+            ps.setString(1, TestKey.ALPHA.getName());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                assertEquals("before", rs.getString("value"));
+            }
+        }
+
+        try {
+            store.getAllOrThrow("");
+            fail("Expected SQLException on compromised connection");
+        } catch (java.sql.SQLException expected) {
+            // Expected
         }
     }
 }

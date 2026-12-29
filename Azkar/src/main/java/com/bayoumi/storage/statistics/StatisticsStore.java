@@ -1,5 +1,6 @@
 package com.bayoumi.storage.statistics;
 
+import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.KeyValueStore;
 import com.bayoumi.util.Logger;
 
@@ -41,6 +42,7 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 int currentValue = getInt(key);
                 set(key, String.valueOf(currentValue + 1));
             }
@@ -64,6 +66,7 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 try (PreparedStatement ps = connection.prepareStatement("UPDATE " + TABLE_NAME + " SET value = 0")) {
                     ps.executeUpdate();
                 }

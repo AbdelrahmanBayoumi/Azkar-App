@@ -44,6 +44,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 // 1) ensure the table exists
                 try (PreparedStatement ps = connection
                         .prepareStatement("CREATE TABLE IF NOT EXISTS " + tableName + " ( key TEXT PRIMARY KEY, value TEXT );")) {
@@ -65,6 +66,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 if (exists(connection, key)) {
                     Logger.debug("[KeyValueStore] Update >> " + key + ": [" + value + "]");
                     update(connection, key, value);
@@ -144,6 +146,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 try (PreparedStatement ps = connection.prepareStatement(sql)) {
                     ps.setString(1, key.getName());
                     try (ResultSet rs = ps.executeQuery()) {
@@ -182,6 +185,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
                 try (PreparedStatement ps = connection.prepareStatement(sql);
                      ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
@@ -219,6 +223,7 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         final String sql = "SELECT key,value FROM " + tableName;
         Connection connection = requireConnection();
         synchronized (connection) {
+            DatabaseManager.ensureConnectionUsable(connection, "Database");
             try (PreparedStatement ps = connection.prepareStatement(sql);
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
