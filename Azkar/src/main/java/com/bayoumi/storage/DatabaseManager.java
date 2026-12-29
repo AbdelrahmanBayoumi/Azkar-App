@@ -1,10 +1,13 @@
 package com.bayoumi.storage;
 
+import com.bayoumi.storage.repository.ProgramCharacteristicsRepository;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import org.flywaydb.core.Flyway;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 
 public class DatabaseManager {
 
@@ -69,36 +72,12 @@ public class DatabaseManager {
     }
 
     public String getIDOrThrow() throws SQLException {
-        Connection connection = DatabaseManager.getInstance().con;
-        if (connection == null) {
-            throw new SQLException("Database connection is not initialized");
-        }
-        synchronized (connection) {
-            try (PreparedStatement ps = connection.prepareStatement("SELECT ID FROM program_characteristics");
-                 ResultSet res = ps.executeQuery()) {
-                if (res.next()) {
-                    final String id = res.getString("ID");
-                    if (id != null && !id.isEmpty()) {
-                        return id;
-                    }
-                }
-            }
-        }
-        return "";
+        return new ProgramCharacteristicsRepository(() -> DatabaseManager.getInstance().con).readId();
     }
 
     public void setID(String ID) {
         try {
-            Connection connection = DatabaseManager.getInstance().con;
-            if (connection == null) {
-                throw new SQLException("Database connection is not initialized");
-            }
-            synchronized (connection) {
-                try (PreparedStatement ps = connection.prepareStatement("UPDATE program_characteristics set ID = ?")) {
-                    ps.setString(1, ID);
-                    ps.executeUpdate();
-                }
-            }
+            new ProgramCharacteristicsRepository(() -> DatabaseManager.getInstance().con).updateId(ID);
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".setID(ID: " + ID + ")");
         }
