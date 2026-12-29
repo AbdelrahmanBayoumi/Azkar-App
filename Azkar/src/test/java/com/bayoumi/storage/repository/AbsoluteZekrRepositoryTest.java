@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 public class AbsoluteZekrRepositoryTest {
 
@@ -66,6 +67,26 @@ public class AbsoluteZekrRepositoryTest {
         assertEquals(2, restored.size());
         assertEquals("سبحان الله وبحمده", restored.get(0).getText());
         assertEquals("أستغفر الله", restored.get(1).getText());
+    }
+
+    @Test
+    public void restoreDefaultsRollsBackWhenInsertFails() throws Exception {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TRIGGER fail_insert BEFORE INSERT ON absolute_zekr BEGIN SELECT RAISE(ABORT, 'simulated insert failure'); END;");
+        }
+
+        try {
+            repository.restoreDefaults();
+            fail("Expected SQLException when insert fails during restoreDefaults");
+        } catch (SQLException expected) {
+            assertTrue(expected.getMessage().contains("simulated insert failure"));
+        }
+
+        assertTrue("autoCommit must be restored after rollback", connection.getAutoCommit());
+        List<AbsoluteZekrRecord> surviving = repository.findAll();
+        assertEquals(2, surviving.size());
+        assertEquals("سبحان الله", surviving.get(0).getText());
+        assertEquals("الحمد لله", surviving.get(1).getText());
     }
 
     @Test(expected = SQLException.class)

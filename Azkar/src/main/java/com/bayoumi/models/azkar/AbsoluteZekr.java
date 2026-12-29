@@ -75,7 +75,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
                 Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")),
                 AbsoluteZekrRepository::restoreDefaults,
                 AbsoluteZekr.class.getName() + ".returnDefault()",
-                null
+                Utility.toUTF(bundle.getString("retrieveDefaultAzkarError"))
         );
     }
 

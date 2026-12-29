@@ -64,7 +64,7 @@ public class AbsoluteZekrRepository extends JdbcRepository {
     }
 
     public void restoreDefaults() throws SQLException {
-        withConnection(con -> {
+        inTransaction(con -> {
             deleteAllInConnection(con);
             try (PreparedStatement insertStatement = con.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
                 insertStatement.executeUpdate();
