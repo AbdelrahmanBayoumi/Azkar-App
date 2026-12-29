@@ -22,6 +22,8 @@ import com.jfoenix.controls.JFXTextField;
 import com.jfoenix.controls.JFXTreeTableView;
 import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
+import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
+import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -35,6 +37,9 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.cell.TreeItemPropertyValueFactory;
 import javafx.scene.layout.VBox;
@@ -105,6 +110,7 @@ public class AbsoluteAzkarController implements Initializable {
         importBTN.disableProperty().bind(busy);
         returnToDefaultBTN.disableProperty().bind(busy);
         addButton.disableProperty().bind(busy);
+        newZekr.disableProperty().bind(busy);
         azkarTable.disableProperty().bind(busy);
         // Unbind from static observables when window closes to avoid retaining closed UI trees
         root.sceneProperty().addListener((obs, oldScene, newScene) -> {
@@ -125,6 +131,7 @@ public class AbsoluteAzkarController implements Initializable {
         importBTN.disableProperty().unbind();
         returnToDefaultBTN.disableProperty().unbind();
         addButton.disableProperty().unbind();
+        newZekr.disableProperty().unbind();
         azkarTable.disableProperty().unbind();
         emptyOrBusy.dispose();
         busy.dispose();
@@ -137,14 +144,40 @@ public class AbsoluteAzkarController implements Initializable {
 
     private void tableConfiguration() {
         zekrCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("text"));
-        editCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("edit"));
-        deleteCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("delete"));
+        editCol.setCellFactory(col -> createActionCell(FontAwesomeIcon.EDIT, AbsoluteZekr::editWithDialog));
+        deleteCol.setCellFactory(col -> createActionCell(FontAwesomeIcon.TRASH, AbsoluteZekr::deleteWithConfirmation));
         azkarTable.setRoot(new RecursiveTreeItem<>(AbsoluteZekr.absoluteZekrObservableList, RecursiveTreeObject::getChildren));
         azkarTable.setShowRoot(false);
     }
 
+    private TreeTableCell<AbsoluteZekr, TableViewButton> createActionCell(
+            FontAwesomeIcon icon, java.util.function.Consumer<AbsoluteZekr> action) {
+        return new TreeTableCell<AbsoluteZekr, TableViewButton>() {
+            private final TableViewButton button = new TableViewButton("", new FontAwesomeIconView(icon));
+
+            {
+                button.setOnAction(event -> {
+                    TreeItem<AbsoluteZekr> item = getTreeTableRow() != null ? getTreeTableRow().getTreeItem() : null;
+                    if (item != null && item.getValue() != null) {
+                        action.accept(item.getValue());
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(TableViewButton ignored, boolean empty) {
+                super.updateItem(ignored, empty);
+                TreeItem<AbsoluteZekr> item = getTreeTableRow() != null ? getTreeTableRow().getTreeItem() : null;
+                setGraphic(empty || item == null || item.getValue() == null ? null : button);
+            }
+        };
+    }
+
     @FXML
     private void newZekrAddAction() {
+        if (ioInProgress.get() || AbsoluteZekr.deleteAllInProgressProperty().get()) {
+            return;
+        }
         if (!newZekr.getText().trim().isEmpty()) {
             AbsoluteZekr zekr = new AbsoluteZekr(0, newZekr.getText().trim());
             zekr.insert();
@@ -256,10 +289,15 @@ public class AbsoluteAzkarController implements Initializable {
         try {
             ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(selectedFile);
             if (parsed.getEntries().isEmpty()) {
-                String message = parsed.getInvalidRowsCount() > 0
-                        ? Utility.toUTF(bundle.getString("azkarIO.onlyInvalidRows")) + "\n" + formatInvalidRows(parsed.getInvalidRows())
-                        : Utility.toUTF(bundle.getString("azkarIO.emptyFile"));
-                showAlertLater(Alert.AlertType.WARNING, message);
+                if (parsed.getInvalidRowsCount() > 0) {
+                    showInvalidRowsAlertLater(
+                            Alert.AlertType.WARNING,
+                            Utility.toUTF(bundle.getString("azkarIO.onlyInvalidRows")),
+                            parsed.getInvalidRows()
+                    );
+                } else {
+                    showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.emptyFile")));
+                }
                 return;
             }
             ImportSummary summary = AbsoluteAzkarIO.importIntoDatabase(
@@ -275,22 +313,26 @@ public class AbsoluteAzkarController implements Initializable {
                 showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.importRefreshError")));
                 return;
             }
-            StringBuilder message = new StringBuilder(String.format(
+            String summaryMessage = String.format(
                     Utility.toUTF(bundle.getString("azkarIO.importSuccess")),
                     summary.getAddedCount(),
                     summary.getSkippedDuplicatesCount()
-            ));
+            );
             if (parsed.getInvalidRowsCount() > 0) {
-                message.append("\n").append(String.format(
+                String fullSummary = summaryMessage + "\n" + String.format(
                         Utility.toUTF(bundle.getString("azkarIO.invalidRowsNote")),
                         parsed.getInvalidRowsCount()
-                )).append("\n").append(formatInvalidRows(parsed.getInvalidRows()));
+                );
+                Platform.runLater(() -> {
+                    AbsoluteZekr.applyLoadedRows(reloadedRows);
+                    showAlertWithInvalidDetails(Alert.AlertType.INFORMATION, fullSummary, parsed.getInvalidRows());
+                });
+            } else {
+                Platform.runLater(() -> {
+                    AbsoluteZekr.applyLoadedRows(reloadedRows);
+                    BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, summaryMessage, bundle);
+                });
             }
-            String finalMessage = message.toString();
-            Platform.runLater(() -> {
-                AbsoluteZekr.applyLoadedRows(reloadedRows);
-                BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, finalMessage, bundle);
-            });
         } catch (CharacterCodingException encodingEx) {
             Logger.warn("Invalid UTF-8 encoding in import file: " + selectedFile.getName(), encodingEx);
             showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.encodingError")));
@@ -303,24 +345,41 @@ public class AbsoluteAzkarController implements Initializable {
     }
 
     private String formatInvalidRows(List<InvalidRow> invalidRows) {
-        int maxShown = 15;
         StringBuilder details = new StringBuilder();
-        int limit = Math.min(invalidRows.size(), maxShown);
-        for (int i = 0; i < limit; i++) {
+        for (int i = 0; i < invalidRows.size(); i++) {
             InvalidRow row = invalidRows.get(i);
-            details.append("- ")
-                    .append(String.format(Utility.toUTF(bundle.getString("azkarIO.invalidRowItem")), row.getRowNumber(), row.getReason()));
-            if (i < limit - 1) {
+            details.append(String.format(
+                    Utility.toUTF(bundle.getString("azkarIO.invalidRowItem")),
+                    row.getRowNumber(),
+                    row.getReason()
+            ));
+            if (i < invalidRows.size() - 1) {
                 details.append("\n");
             }
         }
-        if (invalidRows.size() > maxShown) {
-            details.append("\n").append(String.format(
-                    Utility.toUTF(bundle.getString("azkarIO.invalidRowsMore")),
-                    invalidRows.size() - maxShown
-            ));
-        }
         return details.toString();
+    }
+
+    private void showInvalidRowsAlertLater(Alert.AlertType alertType, String message, List<InvalidRow> invalidRows) {
+        Platform.runLater(() -> showAlertWithInvalidDetails(alertType, message, invalidRows));
+    }
+
+    private void showAlertWithInvalidDetails(Alert.AlertType alertType, String message, List<InvalidRow> invalidRows) {
+        Alert alert = new Alert(alertType);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        TextArea detailsArea = new TextArea(formatInvalidRows(invalidRows));
+        detailsArea.setEditable(false);
+        detailsArea.setWrapText(true);
+        detailsArea.setPrefRowCount(Math.min(10, Math.max(4, invalidRows.size())));
+        alert.getDialogPane().setExpandableContent(detailsArea);
+        alert.getDialogPane().setExpanded(true);
+        alert.getDialogPane().getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+        alert.getDialogPane().setNodeOrientation(NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir"))));
+        if (alert.getDialogPane().getScene() != null && alert.getDialogPane().getScene().getWindow() instanceof Stage) {
+            HelperMethods.SetIcon((Stage) alert.getDialogPane().getScene().getWindow());
+        }
+        alert.showAndWait();
     }
 
     private void runExportTask(File targetFile) {

@@ -60,14 +60,27 @@ public class AbsoluteAzkarIOTest {
     @Test
     public void exportsFormulaLikeTextSafelyAndRoundTrips() throws Exception {
         File csvFile = tempFolder.newFile("formulas.csv");
-        List<String> azkar = Arrays.asList("=1+1", "+sum", "-diff", "@mention");
+        List<String> azkar = Arrays.asList("=1+1", "'=1+1", "+sum", "-diff", "@mention", "'hello");
 
         AbsoluteAzkarIO.exportAzkar(azkar, csvFile);
         String raw = new String(Files.readAllBytes(csvFile.toPath()), StandardCharsets.UTF_8);
         assertTrue(raw.contains("'=1+1"));
+        assertTrue(raw.contains("''=1+1"));
 
         List<String> imported = AbsoluteAzkarIO.parseImportFile(csvFile);
         assertEquals(azkar, imported);
+    }
+
+    @Test
+    public void unclosedQuoteDoesNotConsumeSubsequentQuotedRecord() throws Exception {
+        File csvFile = tempFolder.newFile("broken_then_quoted.csv");
+        String content = "text\n\"broken\n\"valid\"\nnext\n";
+        Files.write(csvFile.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csvFile);
+        assertEquals(Arrays.asList("valid", "next"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+        assertEquals(2, parsed.getInvalidRows().get(0).getRowNumber());
     }
 
     @Test

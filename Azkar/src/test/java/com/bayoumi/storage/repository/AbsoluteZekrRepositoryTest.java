@@ -65,4 +65,22 @@ public class AbsoluteZekrRepositoryTest {
     public void findAll_throwsSqlExceptionWhenConnectionNull() throws SQLException {
         new AbsoluteZekrRepository(() -> null).findAll();
     }
+
+    @Test
+    public void crudOperations_workWithoutClosingConnection() throws SQLException {
+        repository.insert("الله أكبر");
+        assertEquals(Arrays.asList("سبحان الله", "الحمد لله", "الله أكبر"), repository.findAllTexts());
+
+        List<ZekrRow> rows = repository.findAll();
+        int thirdId = rows.get(2).getId();
+        repository.updateText(thirdId, "لا إله إلا الله");
+        assertEquals("لا إله إلا الله", repository.findAll().get(2).getText());
+
+        repository.deleteById(thirdId);
+        assertEquals(2, repository.findAll().size());
+
+        repository.deleteAll();
+        assertEquals(0, repository.findAll().size());
+        assertFalse(connection.isClosed());
+    }
 }

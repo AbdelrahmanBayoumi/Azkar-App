@@ -84,6 +84,57 @@ public class AbsoluteZekrRepository extends JdbcRepository {
         return texts;
     }
 
+    public void deleteAll() throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr;")) {
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    public void restoreDefaults() throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            try (PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM absolute_zekr;");
+                 PreparedStatement insertStmt = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                deleteStmt.executeUpdate();
+                insertStmt.execute();
+            }
+        }
+    }
+
+    public void insert(String text) throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
+                statement.setString(1, text);
+                statement.execute();
+            }
+        }
+    }
+
+    public void updateText(int id, String newText) throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("UPDATE absolute_zekr SET text = ? WHERE id = ?")) {
+                statement.setString(1, newText);
+                statement.setInt(2, id);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    public void deleteById(int id) throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE id = ?")) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+            }
+        }
+    }
+
     public BatchImportResult importBatch(List<String> candidates, boolean skipExisting,
                                          boolean replaceMatchingOnly) throws SQLException {
         final Connection connection = requireConnection();

@@ -275,6 +275,7 @@ public class AbsoluteAzkarIO {
         boolean fieldClosed = false;
         int currentRowNumber = 1;
         int physicalLineNumber = 1;
+        int rowStartIndex = 0;
 
         for (int i = 0; i < content.length(); i++) {
             char ch = content.charAt(i);
@@ -283,9 +284,10 @@ public class AbsoluteAzkarIO {
                     int closingIndex = findClosingQuote(content, i, field);
                     if (closingIndex < 0) {
                         invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
-                        i = skipToEndOfLine(content, i);
+                        i = skipToEndOfLine(content, rowStartIndex);
                         physicalLineNumber++;
                         currentRowNumber = physicalLineNumber;
+                        rowStartIndex = i + 1;
                         currentRow.clear();
                         field.setLength(0);
                         fieldClosed = false;
@@ -296,9 +298,10 @@ public class AbsoluteAzkarIO {
                     i = closingIndex;
                 } else {
                     invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
-                    i = skipToEndOfLine(content, i);
-                    physicalLineNumber++;
+                    i = skipToEndOfLine(content, rowStartIndex);
+                    physicalLineNumber = countNewlines(content, 0, i) + 1;
                     currentRowNumber = physicalLineNumber;
+                    rowStartIndex = i + 1;
                     currentRow.clear();
                     field.setLength(0);
                     fieldClosed = false;
@@ -314,11 +317,14 @@ public class AbsoluteAzkarIO {
                 fieldClosed = false;
                 physicalLineNumber++;
                 currentRowNumber = physicalLineNumber;
+                rowStartIndex = i + 1;
             } else if (fieldClosed) {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
-                i = skipToEndOfLine(content, i);
-                physicalLineNumber++;
+                // Rewind to the original row's end-of-line so a quote on the next line isn't consumed.
+                i = skipToEndOfLine(content, rowStartIndex);
+                physicalLineNumber = countNewlines(content, 0, i) + 1;
                 currentRowNumber = physicalLineNumber;
+                rowStartIndex = i + 1;
                 currentRow.clear();
                 field.setLength(0);
                 fieldClosed = false;
@@ -386,23 +392,27 @@ public class AbsoluteAzkarIO {
         field.setLength(0);
     }
 
-    private static boolean startsWithFormulaPrefix(String value) {
-        if (value.isEmpty()) {
-            return false;
+    private static boolean isFormulaTrigger(char ch) {
+        return ch == '=' || ch == '+' || ch == '-' || ch == '@' || ch == '\t' || ch == '\r';
+    }
+
+    private static boolean needsFormulaPrefix(String value) {
+        int i = 0;
+        while (i < value.length() && value.charAt(i) == '\'') {
+            i++;
         }
-        char first = value.charAt(0);
-        return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
+        return i < value.length() && isFormulaTrigger(value.charAt(i));
     }
 
     private static String unescapeFormulaPrefix(String value) {
-        if (value.length() >= 2 && value.charAt(0) == '\'' && startsWithFormulaPrefix(value.substring(1))) {
+        if (value.length() >= 2 && value.charAt(0) == '\'' && needsFormulaPrefix(value)) {
             return value.substring(1);
         }
         return value;
     }
 
     private static String escapeCsvField(String value) {
-        String safeValue = startsWithFormulaPrefix(value) ? "'" + value : value;
+        String safeValue = needsFormulaPrefix(value) ? "'" + value : value;
         boolean needsQuotes = safeValue.contains(",") || safeValue.contains("\"")
                 || safeValue.contains("\n") || safeValue.contains("\r");
         if (!needsQuotes) {

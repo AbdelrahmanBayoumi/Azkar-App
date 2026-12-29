@@ -7,21 +7,15 @@ import com.bayoumi.storage.repository.AbsoluteZekrRepository.ZekrRow;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
-import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
-import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
-import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.event.Event;
 import javafx.scene.control.Alert;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,16 +26,10 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
     private static final BooleanProperty deleteAllInProgress = new SimpleBooleanProperty(false);
     private int id;
     private String text;
-    private TableViewButton edit;
-    private TableViewButton delete;
 
     public AbsoluteZekr(int id, String text) {
         this.id = id;
         this.text = text;
-        edit = new TableViewButton("", new FontAwesomeIconView(FontAwesomeIcon.EDIT));
-        delete = new TableViewButton("", new FontAwesomeIconView(FontAwesomeIcon.TRASH));
-        edit.setOnAction(this::update);
-        delete.setOnAction(this::delete);
     }
 
     public static BooleanProperty deleteAllInProgressProperty() {
@@ -49,21 +37,19 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
     }
 
     public static void deleteAllFromDatabase(Connection connection) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr;")) {
-            statement.executeUpdate();
-        }
+        new AbsoluteZekrRepository(() -> connection).deleteAll();
     }
 
     @FunctionalInterface
-    private interface SqlConnectionAction {
-        void execute(Connection connection) throws SQLException;
+    private interface SqlRepositoryAction {
+        void execute(AbsoluteZekrRepository repository) throws SQLException;
     }
 
     public static void deleteAll() {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
         runConfirmedDbMutation(
                 Utility.toUTF(bundle.getString("deleteAllAzkarWarning")),
-                AbsoluteZekr::deleteAllFromDatabase,
+                AbsoluteZekrRepository::deleteAll,
                 AbsoluteZekr.class.getName() + ".deleteAll()",
                 Utility.toUTF(bundle.getString("deleteAllAzkarError"))
         );
@@ -73,18 +59,13 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
         runConfirmedDbMutation(
                 Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")),
-                connection -> {
-                    deleteAllFromDatabase(connection);
-                    try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
-                        insertStatement.execute();
-                    }
-                },
+                AbsoluteZekrRepository::restoreDefaults,
                 AbsoluteZekr.class.getName() + ".returnDefault()",
                 null
         );
     }
 
-    private static void runConfirmedDbMutation(String confirmMessage, SqlConnectionAction action,
+    private static void runConfirmedDbMutation(String confirmMessage, SqlRepositoryAction action,
                                                String logContext, String errorMessage) {
         if (deleteAllInProgress.get() || !BuilderUI.showConfirmAlert(true, confirmMessage)) {
             return;
@@ -92,11 +73,10 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         deleteAllInProgress.set(true);
         new Thread(() -> {
             try {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    action.execute(connection);
-                }
-                Platform.runLater(AbsoluteZekr::fetchData);
+                AbsoluteZekrRepository repository = new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con);
+                action.execute(repository);
+                List<ZekrRow> rows = repository.findAll();
+                Platform.runLater(() -> applyLoadedRows(rows));
             } catch (Exception ex) {
                 Logger.error(null, ex, logContext);
                 if (errorMessage != null) {
@@ -131,19 +111,12 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         absoluteZekrObservableList.setAll(loaded);
     }
 
-    public void update(Event event) {
+    public void editWithDialog() {
         try {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             String newValue = BuilderUI.showEditTextField(Utility.toUTF(bundle.getString("zekr")), this.text);
             if (!newValue.isEmpty()) {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    try (PreparedStatement statement = connection.prepareStatement("UPDATE absolute_zekr set text = ? WHERE id = ?")) {
-                        statement.setString(1, newValue);
-                        statement.setInt(2, this.id);
-                        statement.executeUpdate();
-                    }
-                }
+                new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).updateText(this.id, newValue);
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -151,18 +124,12 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         }
     }
 
-    private void delete(Event event) {
+    public void deleteWithConfirmation() {
         try {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("delete")) + " " +
                     Utility.toUTF(bundle.getString("zekr")) + " " + Utility.toUTF(bundle.getString("questionMark")))) {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE id = ?")) {
-                        statement.setInt(1, this.id);
-                        statement.executeUpdate();
-                    }
-                }
+                new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).deleteById(this.id);
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -172,33 +139,10 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
 
     public void insert() {
         try {
-            Connection connection = DatabaseManager.getInstance().con;
-            synchronized (connection) {
-                try (PreparedStatement statement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
-                    statement.setString(1, this.text);
-                    statement.execute();
-                }
-            }
+            new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).insert(this.text);
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".insert(text: " + this.text + ")");
         }
-    }
-
-
-    public TableViewButton getEdit() {
-        return edit;
-    }
-
-    public void setEdit(TableViewButton edit) {
-        this.edit = edit;
-    }
-
-    public TableViewButton getDelete() {
-        return delete;
-    }
-
-    public void setDelete(TableViewButton delete) {
-        this.delete = delete;
     }
 
     @Override
