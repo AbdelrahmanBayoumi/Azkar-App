@@ -11,6 +11,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -82,5 +83,24 @@ public class AbsoluteZekrRepositoryTest {
         repository.deleteAll();
         assertEquals(0, repository.findAll().size());
         assertFalse(connection.isClosed());
+    }
+
+    @Test
+    public void importBatchRespectsCallerTransactionOwnership() throws Exception {
+        connection.setAutoCommit(false);
+        repository.insert("Caller Pending");
+
+        AbsoluteZekrRepository.BatchImportResult result = repository.importBatch(
+                Collections.singletonList("Imported"),
+                false,
+                false
+        );
+        assertEquals(1, result.getAddedCount());
+        assertFalse(connection.getAutoCommit());
+
+        // Caller rollback must undo both caller's pending row and the batch row because repo did not commit.
+        connection.rollback();
+        assertEquals(Arrays.asList("سبحان الله", "الحمد لله"), repository.findAllTexts());
+        connection.setAutoCommit(true);
     }
 }

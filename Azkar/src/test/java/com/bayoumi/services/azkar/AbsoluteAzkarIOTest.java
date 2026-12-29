@@ -148,6 +148,30 @@ public class AbsoluteAzkarIOTest {
     }
 
     @Test
+    public void unclosedQuoteDoesNotDiscardInterveningUnquotedAndQuotedColumnRows() throws Exception {
+        File csv = tempFolder.newFile("unclosed_before_quoted_col.csv");
+        String content = "text\n\"broken\nvalid\nsecond,\"category\"\nnext\n";
+        Files.write(csv.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csv);
+        assertEquals(Arrays.asList("valid", "second", "next"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+        assertEquals(2, parsed.getInvalidRows().get(0).getRowNumber());
+    }
+
+    @Test
+    public void malformedSecondColumnDoesNotImportPreviousMultilineFragments() throws Exception {
+        File csv = tempFolder.newFile("bad_second_col_after_multiline.csv");
+        String content = "text\n\"first\nfragment\nlast\",bad\"quote\nvalid\n";
+        Files.write(csv.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csv);
+        assertEquals(Collections.singletonList("valid"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+        assertEquals(2, parsed.getInvalidRows().get(0).getRowNumber());
+    }
+
+    @Test
     public void importIntoDatabaseSkipsExistingAndReplacesMatchingOnly() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:");
              Statement statement = connection.createStatement()) {

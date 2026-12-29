@@ -303,6 +303,7 @@ public class AbsoluteAzkarIO {
         List<String> currentRow = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean fieldClosed = false;
+        boolean closingQuoteFollowsBoundary = false;
         int currentRowNumber = 1;
         int physicalLineNumber = 1;
         int rowStartIndex = 0;
@@ -314,44 +315,60 @@ public class AbsoluteAzkarIO {
                     int closingIndex = findClosingQuote(content, i, field);
                     if (closingIndex < 0) {
                         invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
-                        i = skipToEndOfLine(content, rowStartIndex);
-                        physicalLineNumber++;
+                        if (currentRow.isEmpty()) {
+                            i = skipToEndOfLine(content, rowStartIndex);
+                            physicalLineNumber = currentRowNumber + 1;
+                        } else {
+                            i = skipToEndOfLine(content, i);
+                            physicalLineNumber++;
+                        }
                         currentRowNumber = physicalLineNumber;
                         rowStartIndex = i + 1;
                         currentRow.clear();
                         field.setLength(0);
                         fieldClosed = false;
+                        closingQuoteFollowsBoundary = false;
                         continue;
                     }
                     physicalLineNumber += countNewlines(content, i, closingIndex);
+                    char prev = closingIndex > 0 ? content.charAt(closingIndex - 1) : '\n';
+                    closingQuoteFollowsBoundary = prev == '\n' || prev == '\r' || prev == ',';
                     fieldClosed = true;
                     i = closingIndex;
                 } else {
                     invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
-                    i = skipToEndOfLine(content, rowStartIndex);
-                    physicalLineNumber = currentRowNumber + 1;
+                    if (currentRow.isEmpty()) {
+                        i = skipToEndOfLine(content, rowStartIndex);
+                        physicalLineNumber = currentRowNumber + 1;
+                    } else {
+                        i = skipToEndOfLine(content, i);
+                        physicalLineNumber++;
+                    }
                     currentRowNumber = physicalLineNumber;
                     rowStartIndex = i + 1;
                     currentRow.clear();
                     field.setLength(0);
                     fieldClosed = false;
+                    closingQuoteFollowsBoundary = false;
                 }
             } else if (ch == ',') {
                 currentRow.add(field.toString());
                 field.setLength(0);
                 fieldClosed = false;
+                closingQuoteFollowsBoundary = false;
             } else if (ch == '\r' || ch == '\n') {
                 i = skipCrLfPair(content, i, ch);
                 finishRow(rows, currentRowNumber, currentRow, field);
                 currentRow = new ArrayList<>();
                 fieldClosed = false;
+                closingQuoteFollowsBoundary = false;
                 physicalLineNumber++;
                 currentRowNumber = physicalLineNumber;
                 rowStartIndex = i + 1;
             } else if (fieldClosed) {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
-                // If the matched quote started a new line, rewind so that line's quoted record is preserved.
-                if (i >= 2 && (content.charAt(i - 2) == '\n' || content.charAt(i - 2) == '\r')) {
+                // Only rewind when an unclosed first-column quote matched a delimiter/newline-preceded opening quote.
+                if (currentRow.isEmpty() && closingQuoteFollowsBoundary) {
                     i = skipToEndOfLine(content, rowStartIndex);
                     physicalLineNumber = currentRowNumber + 1;
                 } else {
@@ -363,6 +380,7 @@ public class AbsoluteAzkarIO {
                 currentRow.clear();
                 field.setLength(0);
                 fieldClosed = false;
+                closingQuoteFollowsBoundary = false;
             } else {
                 field.append(ch);
             }

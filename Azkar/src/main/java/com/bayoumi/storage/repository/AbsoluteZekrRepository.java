@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -95,34 +96,14 @@ public class AbsoluteZekrRepository extends JdbcRepository {
 
     public void restoreDefaults() throws SQLException {
         final Connection connection = requireConnection();
-        synchronized (connection) {
-            boolean previousAutoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                try (PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM absolute_zekr;");
-                     PreparedStatement insertStmt = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
-                    deleteStmt.executeUpdate();
-                    insertStmt.execute();
-                }
-                connection.commit();
-            } catch (Exception ex) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackEx) {
-                    ex.addSuppressed(rollbackEx);
-                }
-                if (ex instanceof SQLException) {
-                    throw (SQLException) ex;
-                }
-                throw new SQLException("Failed to restore default Azkar", ex);
-            } finally {
-                try {
-                    connection.setAutoCommit(previousAutoCommit);
-                } catch (SQLException ignored) {
-                    // Best-effort autoCommit restoration if connection became unusable.
-                }
+        runInTransaction(connection, "Failed to restore default Azkar", conn -> {
+            try (PreparedStatement deleteStmt = conn.prepareStatement("DELETE FROM absolute_zekr;");
+                 PreparedStatement insertStmt = conn.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                deleteStmt.executeUpdate();
+                insertStmt.execute();
             }
-        }
+            return null;
+        });
     }
 
     public void insert(String text) throws SQLException {
@@ -156,60 +137,94 @@ public class AbsoluteZekrRepository extends JdbcRepository {
         }
     }
 
-    public BatchImportResult importBatch(List<String> candidates, boolean skipExisting,
-                                         boolean replaceMatchingOnly) throws SQLException {
-        final Connection connection = requireConnection();
+    @FunctionalInterface
+    private interface SqlWork<T> {
+        T execute(Connection connection) throws SQLException;
+    }
+
+    private <T> T runInTransaction(Connection connection, String errorMessage, SqlWork<T> work) throws SQLException {
         synchronized (connection) {
             boolean previousAutoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
+            if (previousAutoCommit) {
+                connection.setAutoCommit(false);
+                try {
+                    T result = work.execute(connection);
+                    connection.commit();
+                    return result;
+                } catch (Exception ex) {
+                    try {
+                        connection.rollback();
+                    } catch (SQLException rollbackEx) {
+                        ex.addSuppressed(rollbackEx);
+                    }
+                    if (ex instanceof SQLException) {
+                        throw (SQLException) ex;
+                    }
+                    throw new SQLException(errorMessage, ex);
+                } finally {
+                    try {
+                        connection.setAutoCommit(true);
+                    } catch (SQLException ignored) {
+                        // Best-effort autoCommit restoration if connection became unusable.
+                    }
+                }
+            }
+            Savepoint savepoint = connection.setSavepoint();
             try {
-                if (replaceMatchingOnly) {
-                    deleteMatchingTexts(connection, collectUniqueTrimmed(candidates));
+                T result = work.execute(connection);
+                try {
+                    connection.releaseSavepoint(savepoint);
+                } catch (SQLException ignored) {
+                    // Driver may not support explicit savepoint release.
                 }
-                Set<String> seenTexts = (skipExisting && !replaceMatchingOnly)
-                        ? loadExistingTrimmedTexts(connection)
-                        : new HashSet<>();
-
-                int addedCount = 0;
-                int skippedCount = 0;
-                try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
-                    for (String candidate : candidates) {
-                        String trimmed = candidate == null ? "" : candidate.trim();
-                        if (trimmed.isEmpty()) {
-                            continue;
-                        }
-                        if ((!skipExisting && !replaceMatchingOnly) || seenTexts.add(trimmed)) {
-                            insertStatement.setString(1, trimmed);
-                            insertStatement.addBatch();
-                            addedCount++;
-                        } else {
-                            skippedCount++;
-                        }
-                    }
-                    if (addedCount > 0) {
-                        insertStatement.executeBatch();
-                    }
-                }
-                connection.commit();
-                return new BatchImportResult(addedCount, skippedCount);
+                return result;
             } catch (Exception ex) {
                 try {
-                    connection.rollback();
+                    connection.rollback(savepoint);
                 } catch (SQLException rollbackEx) {
                     ex.addSuppressed(rollbackEx);
                 }
                 if (ex instanceof SQLException) {
                     throw (SQLException) ex;
                 }
-                throw new SQLException("Failed to import Azkar batch", ex);
-            } finally {
-                try {
-                    connection.setAutoCommit(previousAutoCommit);
-                } catch (SQLException ignored) {
-                    // Best-effort autoCommit restoration if connection became unusable.
-                }
+                throw new SQLException(errorMessage, ex);
             }
         }
+    }
+
+    public BatchImportResult importBatch(List<String> candidates, boolean skipExisting,
+                                         boolean replaceMatchingOnly) throws SQLException {
+        final Connection connection = requireConnection();
+        return runInTransaction(connection, "Failed to import Azkar batch", conn -> {
+            if (replaceMatchingOnly) {
+                deleteMatchingTexts(conn, collectUniqueTrimmed(candidates));
+            }
+            Set<String> seenTexts = (skipExisting && !replaceMatchingOnly)
+                    ? loadExistingTrimmedTexts(conn)
+                    : new HashSet<>();
+
+            int addedCount = 0;
+            int skippedCount = 0;
+            try (PreparedStatement insertStatement = conn.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
+                for (String candidate : candidates) {
+                    String trimmed = candidate == null ? "" : candidate.trim();
+                    if (trimmed.isEmpty()) {
+                        continue;
+                    }
+                    if ((!skipExisting && !replaceMatchingOnly) || seenTexts.add(trimmed)) {
+                        insertStatement.setString(1, trimmed);
+                        insertStatement.addBatch();
+                        addedCount++;
+                    } else {
+                        skippedCount++;
+                    }
+                }
+                if (addedCount > 0) {
+                    insertStatement.executeBatch();
+                }
+            }
+            return new BatchImportResult(addedCount, skippedCount);
+        });
     }
 
     private static Set<String> collectUniqueTrimmed(List<String> candidates) {

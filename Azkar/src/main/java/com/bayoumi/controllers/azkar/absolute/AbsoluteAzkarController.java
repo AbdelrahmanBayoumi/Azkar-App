@@ -306,19 +306,24 @@ public class AbsoluteAzkarController implements Initializable {
                     parsed.getEntries(),
                     policy
             );
-            List<ZekrRow> reloadedRows;
+            List<ZekrRow> reloadedRows = null;
+            boolean reloadFailed = false;
             try {
                 reloadedRows = new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).findAll();
             } catch (Exception reloadEx) {
+                reloadFailed = true;
                 Logger.error(null, reloadEx, getClass().getName() + ".runImportTask.reload()");
-                showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.importRefreshError")));
-                return;
             }
             String summaryMessage = String.format(
                     Utility.toUTF(bundle.getString("azkarIO.importSuccess")),
                     summary.getAddedCount(),
                     summary.getSkippedDuplicatesCount()
             );
+            if (reloadFailed) {
+                summaryMessage = summaryMessage + "\n" + Utility.toUTF(bundle.getString("azkarIO.importRefreshError"));
+            }
+            Alert.AlertType alertType = reloadFailed ? Alert.AlertType.WARNING : Alert.AlertType.INFORMATION;
+            final List<ZekrRow> rowsToApply = reloadedRows;
             if (parsed.getInvalidRowsCount() > 0) {
                 String preview = formatInvalidRowsPreview(parsed.getInvalidRows());
                 String fullSummary = summaryMessage + "\n" + String.format(
@@ -326,13 +331,18 @@ public class AbsoluteAzkarController implements Initializable {
                         parsed.getInvalidRowsCount()
                 );
                 Platform.runLater(() -> {
-                    AbsoluteZekr.applyLoadedRows(reloadedRows);
-                    showAlertWithInvalidDetails(Alert.AlertType.INFORMATION, fullSummary, preview, parsed.getInvalidRows());
+                    if (rowsToApply != null) {
+                        AbsoluteZekr.applyLoadedRows(rowsToApply);
+                    }
+                    showAlertWithInvalidDetails(alertType, fullSummary, preview, parsed.getInvalidRows());
                 });
             } else {
+                String finalSummaryMessage = summaryMessage;
                 Platform.runLater(() -> {
-                    AbsoluteZekr.applyLoadedRows(reloadedRows);
-                    BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, summaryMessage, bundle);
+                    if (rowsToApply != null) {
+                        AbsoluteZekr.applyLoadedRows(rowsToApply);
+                    }
+                    BuilderUI.showOkAlert(alertType, finalSummaryMessage, bundle);
                 });
             }
         } catch (CharacterCodingException encodingEx) {
