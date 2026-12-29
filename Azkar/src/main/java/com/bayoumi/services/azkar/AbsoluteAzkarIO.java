@@ -350,9 +350,14 @@ public class AbsoluteAzkarIO {
                 rowStartIndex = i + 1;
             } else if (fieldClosed) {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
-                // Rewind to the original row's end-of-line so a quote on the next line isn't consumed.
-                i = skipToEndOfLine(content, rowStartIndex);
-                physicalLineNumber = currentRowNumber + 1;
+                // If the matched quote started a new line, rewind so that line's quoted record is preserved.
+                if (i >= 2 && (content.charAt(i - 2) == '\n' || content.charAt(i - 2) == '\r')) {
+                    i = skipToEndOfLine(content, rowStartIndex);
+                    physicalLineNumber = currentRowNumber + 1;
+                } else {
+                    i = skipToEndOfLine(content, i);
+                    physicalLineNumber++;
+                }
                 currentRowNumber = physicalLineNumber;
                 rowStartIndex = i + 1;
                 currentRow.clear();

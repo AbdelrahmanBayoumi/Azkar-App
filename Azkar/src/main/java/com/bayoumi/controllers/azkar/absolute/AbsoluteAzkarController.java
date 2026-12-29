@@ -55,7 +55,7 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 
 public class AbsoluteAzkarController implements Initializable {
-    private final BooleanProperty ioInProgress = new SimpleBooleanProperty(false);
+    private static final BooleanProperty ioInProgress = new SimpleBooleanProperty(false);
     private ResourceBundle bundle;
     @FXML
     private VBox root;

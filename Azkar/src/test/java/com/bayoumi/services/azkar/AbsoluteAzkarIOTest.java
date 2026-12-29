@@ -101,6 +101,17 @@ public class AbsoluteAzkarIOTest {
     }
 
     @Test
+    public void malformedMultilineRecordDoesNotImportContinuationLines() throws Exception {
+        File csvFile = tempFolder.newFile("multiline_malformed.csv");
+        String content = "text\n\"first\nsecond\nthird\"oops\nvalid\n";
+        Files.write(csvFile.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csvFile);
+        assertEquals(Collections.singletonList("valid"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+    }
+
+    @Test
     public void returnsEmptyListForBlankImportFile() throws Exception {
         File emptyTxt = tempFolder.newFile("empty.txt");
         Files.write(emptyTxt.toPath(), "\n  \r\n\t\n".getBytes(StandardCharsets.UTF_8));

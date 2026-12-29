@@ -96,10 +96,31 @@ public class AbsoluteZekrRepository extends JdbcRepository {
     public void restoreDefaults() throws SQLException {
         final Connection connection = requireConnection();
         synchronized (connection) {
-            try (PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM absolute_zekr;");
-                 PreparedStatement insertStmt = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
-                deleteStmt.executeUpdate();
-                insertStmt.execute();
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM absolute_zekr;");
+                     PreparedStatement insertStmt = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
+                    deleteStmt.executeUpdate();
+                    insertStmt.execute();
+                }
+                connection.commit();
+            } catch (Exception ex) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+                if (ex instanceof SQLException) {
+                    throw (SQLException) ex;
+                }
+                throw new SQLException("Failed to restore default Azkar", ex);
+            } finally {
+                try {
+                    connection.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                    // Best-effort autoCommit restoration if connection became unusable.
+                }
             }
         }
     }
@@ -208,9 +229,22 @@ public class AbsoluteZekrRepository extends JdbcRepository {
         if (textsToReplace.isEmpty()) {
             return;
         }
-        try (PreparedStatement deleteStatement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE TRIM(text) = ?")) {
-            for (String text : textsToReplace) {
-                deleteStatement.setString(1, text);
+        List<Integer> idsToDelete = new ArrayList<>();
+        try (PreparedStatement selectStatement = connection.prepareStatement("SELECT id, text FROM absolute_zekr");
+             ResultSet resultSet = selectStatement.executeQuery()) {
+            while (resultSet.next()) {
+                String existing = resultSet.getString("text");
+                if (existing != null && textsToReplace.contains(existing.trim())) {
+                    idsToDelete.add(resultSet.getInt("id"));
+                }
+            }
+        }
+        if (idsToDelete.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement deleteStatement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE id = ?")) {
+            for (int id : idsToDelete) {
+                deleteStatement.setInt(1, id);
                 deleteStatement.addBatch();
             }
             deleteStatement.executeBatch();
