@@ -22,6 +22,8 @@ JUnit 4 tests are present. Add new tests under `src/test/java/`, mirror packages
 
 ### Incremental JDBC Repository Pattern
 
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full layer boundaries, concurrency/lifecycle rules, and phased refactoring roadmap.
+
 When touching a class with raw relational SQLite queries (outside `KeyValueStore` subclasses like `Preferences` and `StatisticsStore`), extract the SQL into a pure-Java JDBC repository under `com.bayoumi.storage.repository.*` (never under the removed legacy `com.bayoumi.repositry` package).
 
 - Accept a `Supplier<Connection>` and return plain DTOs/models (no JavaFX dependencies) so JUnit 4 tests run against a single `jdbc:sqlite::memory:` connection.
