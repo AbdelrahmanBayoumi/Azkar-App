@@ -1,12 +1,16 @@
 package com.bayoumi.storage.repository;
 
-import com.bayoumi.util.Logger;
-
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
 abstract class JdbcRepository {
+
+    private static final Set<Connection> COMPROMISED_CONNECTIONS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     @FunctionalInterface
     protected interface SqlFunction<T, R> {
@@ -34,9 +38,16 @@ abstract class JdbcRepository {
         return con;
     }
 
+    private void ensureUsable(Connection con) throws SQLException {
+        if (COMPROMISED_CONNECTIONS.contains(con)) {
+            throw new SQLException(connectionLabel + " connection has an uncertain transaction state and must be recreated");
+        }
+    }
+
     protected <R> R withConnection(SqlFunction<Connection, R> action) throws SQLException {
         Connection con = requireConnection();
         synchronized (con) {
+            ensureUsable(con);
             return action.apply(con);
         }
     }
@@ -51,40 +62,54 @@ abstract class JdbcRepository {
     protected <R> R inTransaction(SqlFunction<Connection, R> action) throws SQLException {
         Connection con = requireConnection();
         synchronized (con) {
+            ensureUsable(con);
             boolean previousAutoCommit = con.getAutoCommit();
-            if (previousAutoCommit) {
-                con.setAutoCommit(false);
-            }
+            boolean startedTransaction = false;
+            boolean committed = false;
+            boolean rollbackSucceeded = false;
+            Throwable primaryException = null;
+
             try {
-                R result = action.apply(con);
                 if (previousAutoCommit) {
+                    try {
+                        con.setAutoCommit(false);
+                    } catch (Throwable startEx) {
+                        COMPROMISED_CONNECTIONS.add(con);
+                        throw startEx;
+                    }
+                    startedTransaction = true;
+                }
+
+                R result = action.apply(con);
+                if (startedTransaction) {
                     con.commit();
+                    committed = true;
                 }
                 return result;
             } catch (Throwable ex) {
-                if (previousAutoCommit) {
+                primaryException = ex;
+                if (startedTransaction) {
                     try {
                         con.rollback();
-                    } catch (SQLException rollbackEx) {
+                        rollbackSucceeded = true;
+                    } catch (Throwable rollbackEx) {
+                        COMPROMISED_CONNECTIONS.add(con);
                         ex.addSuppressed(rollbackEx);
                     }
                 }
-                if (ex instanceof SQLException) {
-                    throw (SQLException) ex;
-                }
-                if (ex instanceof RuntimeException) {
-                    throw (RuntimeException) ex;
-                }
-                if (ex instanceof Error) {
-                    throw (Error) ex;
-                }
-                throw new SQLException(ex);
+                rethrow(ex);
+                return null; // unreachable
             } finally {
-                if (previousAutoCommit) {
+                if (startedTransaction && (committed || rollbackSucceeded)) {
                     try {
                         con.setAutoCommit(true);
-                    } catch (SQLException restoreEx) {
-                        Logger.error("Failed to restore autoCommit", restoreEx, getClass().getName() + ".inTransaction()");
+                    } catch (Throwable restoreEx) {
+                        COMPROMISED_CONNECTIONS.add(con);
+                        if (primaryException != null) {
+                            primaryException.addSuppressed(restoreEx);
+                        } else {
+                            rethrow(restoreEx);
+                        }
                     }
                 }
             }
@@ -96,5 +121,18 @@ abstract class JdbcRepository {
             action.accept(con);
             return null;
         });
+    }
+
+    private static void rethrow(Throwable ex) throws SQLException {
+        if (ex instanceof SQLException) {
+            throw (SQLException) ex;
+        }
+        if (ex instanceof RuntimeException) {
+            throw (RuntimeException) ex;
+        }
+        if (ex instanceof Error) {
+            throw (Error) ex;
+        }
+        throw new SQLException(ex);
     }
 }
