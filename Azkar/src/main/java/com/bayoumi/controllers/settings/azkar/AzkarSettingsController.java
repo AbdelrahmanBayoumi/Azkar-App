@@ -27,7 +27,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
@@ -53,12 +52,13 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     private AudioPlayer audioPlayer;
     private double previousValue = 50;
     private boolean isMuted = false;
+    private boolean refreshingPositionCombo = false;
     @FXML
     private ScrollPane scrollPane;
     @FXML
     private VBox root, periodBox;
     @FXML
-    private JFXComboBox<Pos> posComboBox;
+    private JFXComboBox<NotificationPosition> posComboBox;
     @FXML
     private JFXButton highFrequency, midFrequency, lowFrequency, rearFrequency;
     @FXML
@@ -100,6 +100,7 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         showZekrButton.setText(Utility.toUTF(bundle.getString("settings.azkar.showZekr")));
         notificationColorButton.setText(Utility.toUTF(bundle.getString("settings.azkar.notificationColor")));
         posComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.notificationLocation")));
+        refreshPositionComboBoxLabels(bundle);
         azkarAlarmComboBox.setPromptText(Utility.toUTF(bundle.getString("settings.azkar.alarmSound")));
         theSoundAndLocationOfTheAlertForAzkar.setText(Utility.toUTF(bundle.getString("settings.azkar.theSoundAndLocationOfTheAlertForAzkar")));
         morningAndNightAzkarTitle.setText(Utility.toUTF(bundle.getString("settings.azkar.morningAndNightAzkar")));
@@ -130,13 +131,22 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         // init Spinner Values
         IntegerSpinner.init(azkarPeriod);
         IntegerSpinner.init(azkarPeriod_hour);
-        azkarPeriod.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1));
-        azkarPeriod_hour.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0));
+        SpinnerValueFactory.IntegerSpinnerValueFactory periodFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 1);
+        periodFactory.setConverter(IntegerSpinner.createSafeConverter());
+        azkarPeriod.setValueFactory(periodFactory);
+
+        SpinnerValueFactory.IntegerSpinnerValueFactory hourFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 0);
+        hourFactory.setConverter(IntegerSpinner.createSafeConverter());
+        azkarPeriod_hour.setValueFactory(hourFactory);
         azkarDuration.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(5, 60, 10, 5));
-        azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
-        azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
-        azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, Integer.parseInt(azkarPeriod.getEditor().getText()))));
-        azkarPeriod_hour.setOnKeyReleased(event -> hourPlurality.setText(ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, Integer.parseInt(azkarPeriod_hour.getEditor().getText()))));
+        azkarPeriod.valueProperty().addListener((observable, oldValue, newValue) -> minPlurality.setText(
+                ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, parseSpinnerText(azkarPeriod.getEditor().getText(), newValue != null ? newValue : 0))));
+        azkarPeriod_hour.valueProperty().addListener((observable, oldValue, newValue) -> hourPlurality.setText(
+                ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, parseSpinnerText(azkarPeriod_hour.getEditor().getText(), newValue != null ? newValue : 0))));
+        azkarPeriod.setOnKeyReleased(event -> minPlurality.setText(
+                ArabicNumeralDiscrimination.minutesArabicPlurality(bundle, parseSpinnerText(azkarPeriod.getEditor().getText(), azkarPeriod.getValue() != null ? azkarPeriod.getValue() : 0))));
+        azkarPeriod_hour.setOnKeyReleased(event -> hourPlurality.setText(
+                ArabicNumeralDiscrimination.hoursArabicPlurality(bundle, parseSpinnerText(azkarPeriod_hour.getEditor().getText(), azkarPeriod_hour.getValue() != null ? azkarPeriod_hour.getValue() : 0))));
         morningAzkarTimeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 120, 30, 10));
         nightAzkarTimeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 120, 30, 10));
 
@@ -178,13 +188,9 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         });
 
         notificationSettings = Settings.getInstance().getNotificationSettings();
-        posComboBox.setItems(FXCollections.observableArrayList(Pos.TOP_RIGHT, Pos.BOTTOM_RIGHT, Pos.TOP_LEFT, Pos.BOTTOM_LEFT, Pos.CENTER));
-        posComboBox.setValue(notificationSettings.getPosition());
-        if (Settings.getInstance().getLanguage().equals(Language.Arabic)) {
-            posComboBox.setConverter(NotificationSettings.posArabicConverter());
-        } else {
-            posComboBox.setConverter(NotificationSettings.posEnglishConverter());
-        }
+        posComboBox.setItems(FXCollections.observableArrayList(NotificationPosition.values()));
+        posComboBox.setValue(notificationSettings.getSelectedPosition());
+        refreshPositionComboBoxLabels(bundle);
 
         azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
         azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
@@ -206,6 +212,21 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         currentFrequency.getStyleClass().add("frequency-btn-selected");
 
         ScrollHandler.init(root, scrollPane, 3);
+    }
+
+    static int parseSpinnerText(String text, int fallback) {
+        if (text == null) {
+            return fallback;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(trimmed);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     @FXML
@@ -243,36 +264,48 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
     @FXML
     private void highFrequencyAction() {
         toggleFrequencyBTN(highFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getHighPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getHighPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getHighPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getHighPeriod() / 60);
     }
 
     @FXML
     private void lowFrequencyAction() {
         toggleFrequencyBTN(lowFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getLowPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getLowPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getLowPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getLowPeriod() / 60);
     }
 
     @FXML
     private void midFrequencyAction() {
         toggleFrequencyBTN(midFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getMidPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getMidPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getMidPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getMidPeriod() / 60);
     }
 
     @FXML
     private void rearFrequencyAction() {
         toggleFrequencyBTN(rearFrequency);
-        azkarPeriod.getValueFactory().setValue(azkarSettings.getRearPeriod() % 60);
-        azkarPeriod_hour.getValueFactory().setValue(azkarSettings.getRearPeriod() / 60);
+        setSpinnerValue(azkarPeriod, azkarSettings.getRearPeriod() % 60);
+        setSpinnerValue(azkarPeriod_hour, azkarSettings.getRearPeriod() / 60);
+    }
+
+    private void setSpinnerValue(Spinner<Integer> spinner, int value) {
+        spinner.getValueFactory().setValue(value);
+        String expected = String.valueOf(spinner.getValueFactory().getValue());
+        if (!expected.equals(spinner.getEditor().getText())) {
+            spinner.getEditor().setText(expected);
+        }
     }
 
     private void toggleFrequencyBTN(JFXButton b) {
-        azkarPeriod.getValueFactory().setValue(Integer.valueOf(azkarPeriod.getEditor().getText()));
-        azkarPeriod_hour.getValueFactory().setValue(Integer.valueOf(azkarPeriod_hour.getEditor().getText()));
-        if (azkarPeriod.getEditor().getText().equals("0") && azkarPeriod_hour.getEditor().getText().equals("0")) {
-            azkarPeriod.getValueFactory().setValue(1);
+        int periodFallback = azkarPeriod.getValue() != null ? azkarPeriod.getValue() : 0;
+        int hourFallback = azkarPeriod_hour.getValue() != null ? azkarPeriod_hour.getValue() : 0;
+        int minutes = parseSpinnerText(azkarPeriod.getEditor().getText(), periodFallback);
+        int hours = parseSpinnerText(azkarPeriod_hour.getEditor().getText(), hourFallback);
+        setSpinnerValue(azkarPeriod, minutes);
+        setSpinnerValue(azkarPeriod_hour, hours);
+        if (minutes == 0 && hours == 0) {
+            setSpinnerValue(azkarPeriod, 1);
         }
         // save data
         saveCurrentFrequency();
@@ -338,9 +371,29 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
         }
     }
 
+    private void refreshPositionComboBoxLabels(ResourceBundle activeBundle) {
+        boolean isRtl = "RIGHT_TO_LEFT".equals(Utility.toUTF(activeBundle.getString("dir")));
+        NotificationPosition currentSelection = posComboBox.getValue();
+        posComboBox.setConverter(isRtl
+                ? NotificationSettings.posArabicConverter()
+                : NotificationSettings.posEnglishConverter());
+        if (currentSelection != null) {
+            refreshingPositionCombo = true;
+            try {
+                posComboBox.setValue(null);
+                posComboBox.setValue(currentSelection);
+            } finally {
+                refreshingPositionCombo = false;
+            }
+        }
+    }
+
     @FXML
     private void selectPosition() {
-        notificationSettings.setPosition(posComboBox.getValue());
+        if (refreshingPositionCombo) {
+            return;
+        }
+        notificationSettings.setSelectedPosition(posComboBox.getValue());
     }
 
     @FXML

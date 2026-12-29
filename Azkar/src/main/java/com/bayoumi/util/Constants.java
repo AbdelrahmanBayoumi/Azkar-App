@@ -7,7 +7,7 @@ public class Constants {
 
     // Program characteristics
     public final static String APP_NAME = "Azkar";
-    public final static String VERSION = "1.3.1";
+    public final static String VERSION = "1.4.0";
     public final static Mode RUNNING_MODE = Mode.DEVELOPMENT;
 
     public final static String LOCATIONS_DB_URL = "https://github.com/AbdelrahmanBayoumi/LocationsDB/releases/latest/download/locations.db";

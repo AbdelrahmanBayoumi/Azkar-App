@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`Azkar/` is the Java 8/JavaFX Maven module; run commands there. Java lives in `src/main/java/com/bayoumi/`; `Launcher.java` is the entry point. Existing packages separate controllers, models, services, storage, and utilities. Resources hold FXML, CSS, images, fonts, language bundles, and `V<number>__description.sql` Flyway migrations. `jarFiles/` holds runtime assets; root `installer/` and `production.install4j` define installers.
+`Azkar/` is the Java 8/JavaFX Maven module; run commands there. Java lives in `src/main/java/com/bayoumi/`; `Launcher.java` is the entry point. Existing packages separate controllers, models, services, storage, and utilities. Resources hold FXML, CSS, images, fonts, language bundles, and `V<number>__description.sql` Flyway migrations. `jarFiles/` holds runtime assets (including `locations.db`, sourced from the sibling `LocationsDB` repository); root `installer/` and `production.install4j` define installers.
 
 ## Build, Test, and Development Commands
 
@@ -19,6 +19,17 @@ The explicit overrides mirror the Java 8 settings already declared in `pom.xml`;
 Use four spaces and same-line opening braces. Types are PascalCase, methods and fields lowerCamelCase, and constants UPPER_SNAKE_CASE. Preserve suffixes `Controller`, `Service`, `Manager`, `Util`, and `DTO`; use lowerCamelCase FXML IDs and handlers. No formatter is enforced; DeepSource analyzes Java 8.
 
 JUnit 4 tests are present. Add new tests under `src/test/java/`, mirror packages as needed, and name tests `*Test.java`. Manually verify affected screens in both languages and relevant light/dark themes.
+
+### Incremental JDBC Repository Pattern
+
+When touching a class with raw relational SQLite queries (outside `KeyValueStore` subclasses like `Preferences` and `StatisticsStore`), extract the SQL into a pure-Java JDBC repository under `com.bayoumi.storage.repository.*` (never under the removed legacy `com.bayoumi.repositry` package).
+
+- Accept a `Supplier<Connection>` and return plain DTOs/models (no JavaFX dependencies) so JUnit 4 tests run against a single `jdbc:sqlite::memory:` connection.
+- Use parameterized `PreparedStatement` with `try-with-resources` on `PreparedStatement` and `ResultSet` only — **never close a borrowed singleton `Connection`** from `DatabaseManager` or `LocationsDBManager` (SQLite is embedded; opening N connections causes `SQLITE_BUSY` and wipes `:memory:` test DBs).
+- Let `SQLException` propagate from repository instance methods instead of catching and returning fake empty values; keep thin static delegators only when preserving legacy call sites.
+- Keep repository extraction commits separate from bug-fix or feature commits.
+- Do not introduce ORMs (Hibernate/JPA) or connection pools (HikariCP) on this Java 8 desktop app.
+- Reference implementation: `OnboardingRepository` / `OnboardingRepositoryTest`.
 
 ## Agent Workflow & Devil's Advocate
 

@@ -12,6 +12,7 @@ import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
+import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.JFXButton;
 import com.jfoenix.controls.JFXTextField;
@@ -20,6 +21,7 @@ import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.fxml.FXML;
@@ -52,7 +54,7 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private Label absoluteAzkar;
     @FXML
-    private JFXButton returnToDefaultBTN, importBTN, exportBTN, addButton;
+    private JFXButton returnToDefaultBTN, deleteAllBTN, importBTN, exportBTN, addButton;
     @FXML
     private JFXTextField newZekr;
     @FXML
@@ -67,6 +69,8 @@ public class AbsoluteAzkarController implements Initializable {
     public void updateBundle(ResourceBundle bundle) {
         this.bundle = bundle;
         returnToDefaultBTN.setText(Utility.toUTF(bundle.getString("retrieveDefaultAzkar")));
+        deleteAllBTN.setText(Utility.toUTF(bundle.getString("deleteAllAzkar")));
+        PopOverUtil.init(deleteAllBTN, Utility.toUTF(bundle.getString("deleteAllAzkar")));
         importBTN.setText(Utility.toUTF(bundle.getString("azkarIO.import")));
         exportBTN.setText(Utility.toUTF(bundle.getString("azkarIO.export")));
         addButton.setText(Utility.toUTF(bundle.getString("add")));
@@ -87,11 +91,40 @@ public class AbsoluteAzkarController implements Initializable {
         setupExpandOnHover(returnToDefaultBTN);
         setupExpandOnHover(importBTN);
         setupExpandOnHover(exportBTN);
-        exportBTN.disableProperty().bind(Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList).or(ioInProgress));
-        importBTN.disableProperty().bind(ioInProgress);
-        returnToDefaultBTN.disableProperty().bind(ioInProgress);
-        addButton.disableProperty().bind(ioInProgress);
-        azkarTable.disableProperty().bind(ioInProgress);
+        bindControls();
+    }
+
+    private void bindControls() {
+        BooleanBinding busy = AbsoluteZekr.deleteAllInProgressProperty().or(ioInProgress);
+        BooleanBinding emptyOrBusy = Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList).or(busy);
+        deleteAllBTN.disableProperty().bind(emptyOrBusy);
+        exportBTN.disableProperty().bind(emptyOrBusy);
+        importBTN.disableProperty().bind(busy);
+        returnToDefaultBTN.disableProperty().bind(busy);
+        addButton.disableProperty().bind(busy);
+        azkarTable.disableProperty().bind(busy);
+        // Unbind from static observables when window closes to avoid retaining closed UI trees
+        root.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                return;
+            }
+            newScene.windowProperty().addListener((wObs, oldWindow, newWindow) -> {
+                if (newWindow != null) {
+                    newWindow.setOnHidden(e -> unbindControls(busy, emptyOrBusy));
+                }
+            });
+        });
+    }
+
+    private void unbindControls(BooleanBinding busy, BooleanBinding emptyOrBusy) {
+        deleteAllBTN.disableProperty().unbind();
+        exportBTN.disableProperty().unbind();
+        importBTN.disableProperty().unbind();
+        returnToDefaultBTN.disableProperty().unbind();
+        addButton.disableProperty().unbind();
+        azkarTable.disableProperty().unbind();
+        emptyOrBusy.dispose();
+        busy.dispose();
     }
 
     private void setupExpandOnHover(JFXButton button) {
@@ -121,6 +154,11 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private void returnToDefault() {
         AbsoluteZekr.returnDefault();
+    }
+
+    @FXML
+    private void deleteAll() {
+        AbsoluteZekr.deleteAll();
     }
 
     @FXML

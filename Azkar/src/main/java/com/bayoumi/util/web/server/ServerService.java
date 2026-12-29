@@ -13,6 +13,7 @@ import kong.unirest.HttpResponse;
 import kong.unirest.JsonNode;
 
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class ServerService {
@@ -41,25 +42,59 @@ public class ServerService {
         }, "ServerService-Init-Thread").start();
     }
 
+    static boolean isTransientHttpStatus(int status) {
+        return status <= 0 || status == 408 || status == 429 || status == 502 || status == 503 || status == 504;
+    }
+
+    static String formatApiError(HttpResponse<JsonNode> res) {
+        if (res == null) {
+            return "no response";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("HTTP ").append(res.getStatus());
+        if (res.getStatusText() != null && !res.getStatusText().trim().isEmpty()) {
+            sb.append(' ').append(res.getStatusText().trim());
+        }
+        if (res.getBody() != null) {
+            String body = res.getBody().toString();
+            if (body.length() > 300) {
+                body = body.substring(0, 300) + "...";
+            }
+            sb.append(" | body=").append(body);
+        }
+        if (res.getParsingError().isPresent()) {
+            sb.append(" | parseError=").append(res.getParsingError().get().getMessage());
+        }
+        return sb.toString();
+    }
+
     private static void sendRequest(ClientUsageService usage, WeeklyStats weeklyStats, Properties config) throws Exception {
         final String id = DatabaseManager.getInstance().getID();
+        final AtomicReference<String> lastNonTransientError = new AtomicReference<>();
 
         final Consumer<HttpResponse<JsonNode>> successCallback = (res) -> Logger.debug("[ServerService] Success: " + res.getBody());
         final Consumer<HttpResponse<JsonNode>> failCallback = (res) -> {
-            final String err = res != null && res.getBody() != null ? res.getBody().toString() : "null";
-            Logger.debug("[ServerService] API Error: " + err);
-            Sentry.captureMessage("API Error: " + err, SentryLevel.ERROR);
+            final String detail = formatApiError(res);
+            Logger.warn("[ServerService] API Error: " + detail);
+            if (res != null && !isTransientHttpStatus(res.getStatus())) {
+                lastNonTransientError.set(detail);
+            }
         };
 
         final boolean isFirstTimeOpened = (id == null || id.isEmpty());
+        final boolean succeeded;
         if (isFirstTimeOpened) {
-            RetryTask.builder(() -> usage.createUsage(weeklyStats, config, successCallback, failCallback))
+            succeeded = RetryTask.builder(() -> usage.createUsage(weeklyStats, config, successCallback, failCallback))
                     .threadName("ServerService-CreateUsage-Thread")
                     .enableJitter(true).execute();
         } else {
-            RetryTask.builder(() -> usage.updateUsage(id, weeklyStats, config, successCallback, failCallback))
+            succeeded = RetryTask.builder(() -> usage.updateUsage(id, weeklyStats, config, successCallback, failCallback))
                     .threadName("ServerService-UpdateUsage-Thread")
                     .enableJitter(true).execute();
+        }
+
+        if (!succeeded && lastNonTransientError.get() != null) {
+            Sentry.captureMessage("API Error: " + lastNonTransientError.get(), SentryLevel.ERROR);
         }
     }
 }

@@ -19,6 +19,7 @@ import com.jfoenix.controls.JFXButton;
 import com.jfoenix.controls.JFXDialog;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -36,15 +37,25 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.ResourceBundle;
 
 public class TimedAzkarController implements Initializable {
     private AudioPlayer audioPlayer;
+    private File currentAudioFile;
+    private volatile boolean isDownloading;
     private boolean closed;
+    private boolean closingOnCompletion;
+    private PauseTransition autoCloseTransition;
+    private Stage stage;
     private ResourceBundle bundle;
     private List<TimedZekrDTO> timedAzkarList;
     private Image morningImage, nightImage;
@@ -103,8 +114,11 @@ public class TimedAzkarController implements Initializable {
     }
 
     public void setData(List<TimedZekrDTO> timedZekrDTOList, String type, Stage stage) {
+        this.stage = stage;
         currentIndex = 0;
         closed = false;
+        closingOnCompletion = false;
+        stopAutoCloseTransition();
         if (type.toLowerCase().contains("morning")) {
             title.setText(Utility.toUTF(bundle.getString("morningAzkar")));
             image.setImage(morningImage);
@@ -118,6 +132,7 @@ public class TimedAzkarController implements Initializable {
         count.requestFocus();
         stage.setOnCloseRequest(event -> {
             closed = true;
+            stopAutoCloseTransition();
             stopIfPlaying();
         });
     }
@@ -133,7 +148,7 @@ public class TimedAzkarController implements Initializable {
     }
 
     private void goToPrevious() {
-        if (currentIndex > 0) {
+        if (!closingOnCompletion && currentIndex > 0) {
             currentIndex--;
             setValuesForCurrentIndex();
         }
@@ -150,7 +165,7 @@ public class TimedAzkarController implements Initializable {
     }
 
     private void goToNext() {
-        if (currentIndex < timedAzkarList.size() - 1) {
+        if (!closingOnCompletion && currentIndex < timedAzkarList.size() - 1) {
             currentIndex++;
             setValuesForCurrentIndex();
         }
@@ -158,13 +173,50 @@ public class TimedAzkarController implements Initializable {
 
     @FXML
     private void onIncreaseCountClicked() {
+        if (closingOnCompletion || timedAzkarList == null || timedAzkarList.isEmpty()) {
+            return;
+        }
         final int zekrCount = timedAzkarList.get(currentIndex).getCount();
         final int currentCount = Integer.parseInt(count.getText());
-        if (currentCount < zekrCount - 1 || (currentIndex == timedAzkarList.size() - 1 && currentCount < zekrCount)) {
-            count.setText(String.valueOf(currentCount + 1));
-            progress.setProgress((double) (currentCount + 1) / zekrCount);
+        boolean isLastZekr = currentIndex == timedAzkarList.size() - 1;
+        if (currentCount < zekrCount - 1 || (isLastZekr && currentCount < zekrCount)) {
+            int newCount = currentCount + 1;
+            count.setText(String.valueOf(newCount));
+            progress.setProgress((double) newCount / zekrCount);
+            if (isFinalZekrCompleted(currentIndex, timedAzkarList.size(), newCount, zekrCount)
+                    && Settings.getInstance().getAzkarSettings().isCloseTimedAzkarOnCompletion()) {
+                triggerAutoClose();
+            }
+        } else if (isFinalZekrCompleted(currentIndex, timedAzkarList.size(), currentCount, zekrCount)
+                && Settings.getInstance().getAzkarSettings().isCloseTimedAzkarOnCompletion()) {
+            triggerAutoClose();
         } else {
             goToNext();
+        }
+    }
+
+    static boolean isFinalZekrCompleted(int currentIndex, int totalCount, int newCount, int targetCount) {
+        return totalCount > 0 && currentIndex == totalCount - 1 && targetCount > 0 && newCount >= targetCount;
+    }
+
+    private void triggerAutoClose() {
+        closingOnCompletion = true;
+        stopAutoCloseTransition();
+        autoCloseTransition = new PauseTransition(Duration.millis(250));
+        autoCloseTransition.setOnFinished(event -> {
+            closed = true;
+            stopIfPlaying();
+            if (stage != null) {
+                stage.close();
+            }
+        });
+        autoCloseTransition.play();
+    }
+
+    private void stopAutoCloseTransition() {
+        if (autoCloseTransition != null) {
+            autoCloseTransition.stop();
+            autoCloseTransition = null;
         }
     }
 
@@ -309,43 +361,73 @@ public class TimedAzkarController implements Initializable {
     @FXML
     private void onPlayClicked() {
         if (isMediaPlaying()) {
-            pauseOrStopMedia(null);
-        } else {
-            final String audioPath = timedAzkarList.get(currentIndex).getAudio();
-            Logger.debug(audioPath);
-            final File audioFile = new File(System.getProperty("java.io.tmpdir") + "/" + Constants.APP_NAME + "/" + "downloaded_audio.mp3");
-            if (audioFile.delete()) {
-                Logger.debug("File deleted successfully");
-            }
-            progressBox.setVisible(true);
-            new Thread(() -> {
-                boolean downloadSuccess = FileDownloader.downloadFile(audioPath, audioFile);
-                Platform.runLater(() -> {
-                    if (closed || isWindowClosed()) {
-                        if (audioFile.exists() && !audioFile.delete()) {
-                            Logger.error("Failed to delete cancelled audio file.", new Exception("Failed to delete audio file."), getClass().getName() + ".onPlayAudio()");
-                        }
+            pauseOrStopMedia(currentAudioFile);
+            return;
+        }
+        if (isDownloading) {
+            return;
+        }
+        final int requestedIndex = currentIndex;
+        final String audioPath = timedAzkarList.get(requestedIndex).getAudio();
+        Logger.debug(audioPath);
+        final File audioFile;
+        try {
+            audioFile = createTempAudioFile(Paths.get(System.getProperty("java.io.tmpdir"), Constants.APP_NAME));
+        } catch (IOException e) {
+            Logger.warn("Failed to create temp audio file", e);
+            BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
+            return;
+        }
+        isDownloading = true;
+        progressBox.setVisible(true);
+        new Thread(() -> {
+            boolean downloadSuccess = FileDownloader.downloadFile(audioPath, audioFile);
+            Platform.runLater(() -> {
+                isDownloading = false;
+                if (closed || isWindowClosed()) {
+                    deleteAudioFileQuietly(audioFile);
+                } else if (currentIndex != requestedIndex) {
+                    deleteAudioFileQuietly(audioFile);
+                    progressBox.setVisible(false);
+                } else {
+                    if (downloadSuccess) {
+                        playMedia(audioFile);
                     } else {
-                        if (downloadSuccess) {
-                            playMedia(audioFile);
-                        } else {
-                            BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
-                        }
-                        progressBox.setVisible(false);
+                        deleteAudioFileQuietly(audioFile);
+                        BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorDownloadingAudio")), bundle);
                     }
-                });
-            }).start();
+                    progressBox.setVisible(false);
+                }
+            });
+        }).start();
+    }
+
+    static File createTempAudioFile(Path tempDir) throws IOException {
+        Files.createDirectories(tempDir);
+        return Files.createTempFile(tempDir, "azkar-audio-", ".mp3").toFile();
+    }
+
+    static void deleteAudioFileQuietly(File audioFile) {
+        if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
+            audioFile.deleteOnExit();
+            Logger.warn("Deferred deletion of temp audio file: " + audioFile.getName());
         }
     }
 
     private void pauseOrStopMedia(File audioFile) {
+        if (audioFile != null && audioFile != currentAudioFile) {
+            deleteAudioFileQuietly(audioFile);
+            return;
+        }
         if (audioPlayer != null) {
             audioPlayer.stop();
             audioPlayer = null;
         }
-        if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
-            Logger.error("Failed to delete audio file.", new Exception("Failed to delete audio file."), getClass().getName() + ".pauseOrStopMedia()");
+        File fileToDelete = audioFile != null ? audioFile : currentAudioFile;
+        if (currentAudioFile == fileToDelete) {
+            currentAudioFile = null;
         }
+        deleteAudioFileQuietly(fileToDelete);
         playButton.setGraphic(playIcon);
         playButton.setPadding(new Insets(5, 11, 5, 11));
         playButton.setText(Utility.toUTF(bundle.getString("playAudio")));
@@ -353,18 +435,18 @@ public class TimedAzkarController implements Initializable {
 
     private void playMedia(File audioFile) {
         if (closed || isWindowClosed()) {
-            if (audioFile != null && audioFile.exists() && !audioFile.delete()) {
-                Logger.error("Failed to delete audio file after window close.", new Exception("Failed to delete audio file."), getClass().getName() + ".playMedia()");
-            }
+            deleteAudioFileQuietly(audioFile);
             return;
         }
         try {
             audioPlayer = new AudioPlayer(audioFile);
         } catch (Exception e) {
+            deleteAudioFileQuietly(audioFile);
             Logger.error(null, e, getClass().getName() + ".playMedia()");
             BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("errorPlayingAudio")), bundle);
             return;
         }
+        currentAudioFile = audioFile;
         audioPlayer.setVolume(1.0);
         audioPlayer.setOnEndOfMedia(() -> pauseOrStopMedia(audioFile));
         audioPlayer.setOnStopped(() -> pauseOrStopMedia(audioFile));

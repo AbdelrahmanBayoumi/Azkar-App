@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +32,7 @@ public class AbsoluteAzkarIO {
         private final int invalidRowsCount;
 
         public ParseResult(List<String> entries, int invalidRowsCount) {
-            this.entries = entries;
+            this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
             this.invalidRowsCount = invalidRowsCount;
         }
 
