@@ -63,10 +63,15 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
 
     private boolean exists(K key) {
         final String sql = "SELECT 1 FROM " + tableName + " WHERE key=?";
-        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
-            ps.setString(1, key.getName());
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+        try {
+            final java.sql.Connection con = DatabaseManager.getInstance().con;
+            synchronized (con) {
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setString(1, key.getName());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        return rs.next();
+                    }
+                }
             }
         } catch (Exception ex) {
             Logger.error("Exists check failed on " + tableName, ex, getClass().getName() + ".exists()");
@@ -76,10 +81,15 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
 
     private void insert(K key, String value) {
         final String sql = "INSERT INTO " + tableName + " (key,value) VALUES(?,?)";
-        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
-            ps.setString(1, key.getName());
-            ps.setString(2, value);
-            ps.executeUpdate();
+        try {
+            final java.sql.Connection con = DatabaseManager.getInstance().con;
+            synchronized (con) {
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setString(1, key.getName());
+                    ps.setString(2, value);
+                    ps.executeUpdate();
+                }
+            }
         } catch (Exception ex) {
             handleWriteError("insert", ex);
         }
@@ -87,10 +97,15 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
 
     private void update(K key, String value) {
         final String sql = "UPDATE " + tableName + " SET value=? WHERE key=?";
-        try (PreparedStatement ps = DatabaseManager.getInstance().con.prepareStatement(sql)) {
-            ps.setString(1, value);
-            ps.setString(2, key.getName());
-            ps.executeUpdate();
+        try {
+            final java.sql.Connection con = DatabaseManager.getInstance().con;
+            synchronized (con) {
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setString(1, value);
+                    ps.setString(2, key.getName());
+                    ps.executeUpdate();
+                }
+            }
         } catch (Exception ex) {
             handleWriteError("update", ex);
         }
