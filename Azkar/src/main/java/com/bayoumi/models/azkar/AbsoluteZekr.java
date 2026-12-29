@@ -119,6 +119,33 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         absoluteZekrObservableList.setAll(loaded);
     }
 
+    public static void applyLoadedRowsBatched(List<ZekrRow> rows, int batchSize, Runnable onComplete) {
+        final int safeBatchSize = Math.max(1, batchSize);
+        absoluteZekrObservableList.clear();
+        if (rows.isEmpty()) {
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        scheduleNextBatch(rows, 0, safeBatchSize, onComplete);
+    }
+
+    private static void scheduleNextBatch(List<ZekrRow> rows, int offset, int batchSize, Runnable onComplete) {
+        int end = Math.min(offset + batchSize, rows.size());
+        List<AbsoluteZekr> chunk = new ArrayList<>(end - offset);
+        for (int i = offset; i < end; i++) {
+            ZekrRow row = rows.get(i);
+            chunk.add(new AbsoluteZekr(row.getId(), row.getText()));
+        }
+        absoluteZekrObservableList.addAll(chunk);
+        if (end < rows.size()) {
+            Platform.runLater(() -> scheduleNextBatch(rows, end, batchSize, onComplete));
+        } else if (onComplete != null) {
+            onComplete.run();
+        }
+    }
+
     public void editWithDialog() {
         try {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();

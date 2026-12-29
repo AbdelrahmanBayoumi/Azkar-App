@@ -172,6 +172,29 @@ public class AbsoluteAzkarIOTest {
     }
 
     @Test
+    public void unclosedSecondaryColumnQuotePreservesSubsequentValidRecords() throws Exception {
+        File csv = tempFolder.newFile("unclosed_secondary_col.csv");
+        String content = "text,category\nbad,\"broken\nvalid,plain\n\"next\",category\nlast,plain\n";
+        Files.write(csv.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csv);
+        assertEquals(Arrays.asList("valid", "next", "last"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+        assertEquals(2, parsed.getInvalidRows().get(0).getRowNumber());
+    }
+
+    @Test
+    public void exportCsvQuotesSemicolonDelimitedFormulaText() throws Exception {
+        File csv = tempFolder.newFile("semicolon_formula.csv");
+        List<String> azkar = Collections.singletonList("ذكر;=1+1");
+        AbsoluteAzkarIO.exportAzkar(azkar, csv);
+
+        String exported = new String(Files.readAllBytes(csv.toPath()), StandardCharsets.UTF_8);
+        assertTrue(exported.contains("\"ذكر;=1+1\""));
+        assertEquals(azkar, AbsoluteAzkarIO.parseImportFile(csv));
+    }
+
+    @Test
     public void importIntoDatabaseSkipsExistingAndReplacesMatchingOnly() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:");
              Statement statement = connection.createStatement()) {

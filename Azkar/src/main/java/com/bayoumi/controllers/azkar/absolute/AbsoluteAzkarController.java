@@ -285,7 +285,10 @@ public class AbsoluteAzkarController implements Initializable {
         return fileChooser;
     }
 
+    private static final int REFRESH_BATCH_SIZE = 200;
+
     private void runImportTask(File selectedFile, DuplicatePolicy policy) {
+        boolean refreshScheduled = false;
         try {
             ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(selectedFile);
             if (parsed.getEntries().isEmpty()) {
@@ -324,26 +327,40 @@ public class AbsoluteAzkarController implements Initializable {
             }
             Alert.AlertType alertType = reloadFailed ? Alert.AlertType.WARNING : Alert.AlertType.INFORMATION;
             final List<ZekrRow> rowsToApply = reloadedRows;
+            final String finalSummaryMessage = summaryMessage;
             if (parsed.getInvalidRowsCount() > 0) {
                 String preview = formatInvalidRowsPreview(parsed.getInvalidRows());
-                String fullSummary = summaryMessage + "\n" + String.format(
+                String fullSummary = finalSummaryMessage + "\n" + String.format(
                         Utility.toUTF(bundle.getString("azkarIO.invalidRowsNote")),
                         parsed.getInvalidRowsCount()
                 );
-                Platform.runLater(() -> {
-                    if (rowsToApply != null) {
-                        AbsoluteZekr.applyLoadedRows(rowsToApply);
-                    }
-                    showAlertWithInvalidDetails(alertType, fullSummary, preview, parsed.getInvalidRows());
-                });
+                if (rowsToApply != null) {
+                    refreshScheduled = true;
+                    Platform.runLater(() -> AbsoluteZekr.applyLoadedRowsBatched(
+                            rowsToApply,
+                            REFRESH_BATCH_SIZE,
+                            () -> {
+                                ioInProgress.set(false);
+                                showAlertWithInvalidDetails(alertType, fullSummary, preview, parsed.getInvalidRows());
+                            }
+                    ));
+                } else {
+                    Platform.runLater(() -> showAlertWithInvalidDetails(alertType, fullSummary, preview, parsed.getInvalidRows()));
+                }
             } else {
-                String finalSummaryMessage = summaryMessage;
-                Platform.runLater(() -> {
-                    if (rowsToApply != null) {
-                        AbsoluteZekr.applyLoadedRows(rowsToApply);
-                    }
-                    BuilderUI.showOkAlert(alertType, finalSummaryMessage, bundle);
-                });
+                if (rowsToApply != null) {
+                    refreshScheduled = true;
+                    Platform.runLater(() -> AbsoluteZekr.applyLoadedRowsBatched(
+                            rowsToApply,
+                            REFRESH_BATCH_SIZE,
+                            () -> {
+                                ioInProgress.set(false);
+                                BuilderUI.showOkAlert(alertType, finalSummaryMessage, bundle);
+                            }
+                    ));
+                } else {
+                    Platform.runLater(() -> BuilderUI.showOkAlert(alertType, finalSummaryMessage, bundle));
+                }
             }
         } catch (CharacterCodingException encodingEx) {
             Logger.warn("Invalid UTF-8 encoding in import file: " + selectedFile.getName(), encodingEx);
@@ -352,7 +369,9 @@ public class AbsoluteAzkarController implements Initializable {
             Logger.error(null, ex, getClass().getName() + ".runImportTask()");
             showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.importError")));
         } finally {
-            Platform.runLater(() -> ioInProgress.set(false));
+            if (!refreshScheduled) {
+                Platform.runLater(() -> ioInProgress.set(false));
+            }
         }
     }
 

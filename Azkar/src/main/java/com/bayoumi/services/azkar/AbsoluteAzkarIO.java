@@ -306,24 +306,23 @@ public class AbsoluteAzkarIO {
         boolean closingQuoteFollowsBoundary = false;
         int currentRowNumber = 1;
         int physicalLineNumber = 1;
-        int rowStartIndex = 0;
+        int currentLineStartIndex = 0;
+        int quotedFieldLineStart = 0;
+        int quotedFieldStartLine = 1;
 
         for (int i = 0; i < content.length(); i++) {
             char ch = content.charAt(i);
             if (ch == '"') {
                 if (!fieldClosed && field.length() == 0) {
+                    quotedFieldLineStart = currentLineStartIndex;
+                    quotedFieldStartLine = physicalLineNumber;
                     int closingIndex = findClosingQuote(content, i, field);
                     if (closingIndex < 0) {
                         invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
-                        if (currentRow.isEmpty()) {
-                            i = skipToEndOfLine(content, rowStartIndex);
-                            physicalLineNumber = currentRowNumber + 1;
-                        } else {
-                            i = skipToEndOfLine(content, i);
-                            physicalLineNumber++;
-                        }
+                        i = skipToEndOfLine(content, quotedFieldLineStart);
+                        physicalLineNumber = quotedFieldStartLine + 1;
                         currentRowNumber = physicalLineNumber;
-                        rowStartIndex = i + 1;
+                        currentLineStartIndex = i + 1;
                         currentRow.clear();
                         field.setLength(0);
                         fieldClosed = false;
@@ -331,21 +330,17 @@ public class AbsoluteAzkarIO {
                         continue;
                     }
                     physicalLineNumber += countNewlines(content, i, closingIndex);
+                    currentLineStartIndex = lastLineStartBetween(content, i, closingIndex, currentLineStartIndex);
                     char prev = closingIndex > 0 ? content.charAt(closingIndex - 1) : '\n';
                     closingQuoteFollowsBoundary = prev == '\n' || prev == '\r' || prev == ',';
                     fieldClosed = true;
                     i = closingIndex;
                 } else {
                     invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
-                    if (currentRow.isEmpty()) {
-                        i = skipToEndOfLine(content, rowStartIndex);
-                        physicalLineNumber = currentRowNumber + 1;
-                    } else {
-                        i = skipToEndOfLine(content, i);
-                        physicalLineNumber++;
-                    }
+                    i = skipToEndOfLine(content, i);
+                    physicalLineNumber++;
                     currentRowNumber = physicalLineNumber;
-                    rowStartIndex = i + 1;
+                    currentLineStartIndex = i + 1;
                     currentRow.clear();
                     field.setLength(0);
                     fieldClosed = false;
@@ -364,19 +359,19 @@ public class AbsoluteAzkarIO {
                 closingQuoteFollowsBoundary = false;
                 physicalLineNumber++;
                 currentRowNumber = physicalLineNumber;
-                rowStartIndex = i + 1;
+                currentLineStartIndex = i + 1;
             } else if (fieldClosed) {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
-                // Only rewind when an unclosed first-column quote matched a delimiter/newline-preceded opening quote.
-                if (currentRow.isEmpty() && closingQuoteFollowsBoundary) {
-                    i = skipToEndOfLine(content, rowStartIndex);
-                    physicalLineNumber = currentRowNumber + 1;
+                // Rewind to the physical line where the quoted field began when a later opening quote was matched.
+                if (closingQuoteFollowsBoundary) {
+                    i = skipToEndOfLine(content, quotedFieldLineStart);
+                    physicalLineNumber = quotedFieldStartLine + 1;
                 } else {
                     i = skipToEndOfLine(content, i);
                     physicalLineNumber++;
                 }
                 currentRowNumber = physicalLineNumber;
-                rowStartIndex = i + 1;
+                currentLineStartIndex = i + 1;
                 currentRow.clear();
                 field.setLength(0);
                 fieldClosed = false;
@@ -433,6 +428,17 @@ public class AbsoluteAzkarIO {
         return count;
     }
 
+    private static int lastLineStartBetween(String content, int startInclusive, int endInclusive, int fallback) {
+        int limit = Math.min(endInclusive, content.length() - 1);
+        for (int i = limit; i >= startInclusive; i--) {
+            char ch = content.charAt(i);
+            if (ch == '\n' || ch == '\r') {
+                return skipCrLfPair(content, i, ch) + 1;
+            }
+        }
+        return fallback;
+    }
+
     private static int skipCrLfPair(String content, int index, char ch) {
         if (ch == '\r' && index + 1 < content.length() && content.charAt(index + 1) == '\n') {
             return index + 1;
@@ -467,8 +473,8 @@ public class AbsoluteAzkarIO {
 
     private static String escapeCsvField(String value) {
         String safeValue = needsFormulaPrefix(value) ? "'" + value : value;
-        boolean needsQuotes = safeValue.contains(",") || safeValue.contains("\"")
-                || safeValue.contains("\n") || safeValue.contains("\r");
+        boolean needsQuotes = safeValue.contains(",") || safeValue.contains(";")
+                || safeValue.contains("\"") || safeValue.contains("\n") || safeValue.contains("\r");
         if (!needsQuotes) {
             return safeValue;
         }
