@@ -1,21 +1,42 @@
 package com.bayoumi.storage;
 
+import com.bayoumi.storage.repository.ProgramCharacteristicsRepository;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import org.flywaydb.core.Flyway;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 public class DatabaseManager {
 
+    private static final Set<Connection> COMPROMISED_CONNECTIONS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     private static DatabaseManager databaseManager = null;
-    public PreparedStatement stat = null;
     public Connection con = null;
+
+    public static void markConnectionCompromised(Connection connection) {
+        if (connection != null) {
+            COMPROMISED_CONNECTIONS.add(connection);
+        }
+    }
+
+    public static void ensureConnectionUsable(Connection connection, String connectionLabel) throws SQLException {
+        if (COMPROMISED_CONNECTIONS.contains(connection)) {
+            throw new SQLException(connectionLabel + " connection has an uncertain transaction state and must be recreated");
+        }
+    }
 
     private DatabaseManager() {
     }
 
-    public static DatabaseManager getInstance() {
+    // skipcq: JAVA-S1049 Singleton intentionally returned directly while callers and tests still access `con`; revisit when `con` is encapsulated.
+    public static synchronized DatabaseManager getInstance() {
         if (databaseManager == null) {
             databaseManager = new DatabaseManager();
         }
@@ -70,28 +91,12 @@ public class DatabaseManager {
     }
 
     public String getIDOrThrow() throws SQLException {
-        Connection connection = DatabaseManager.getInstance().con;
-        if (connection == null) {
-            throw new SQLException("Database connection is not initialized");
-        }
-        try (PreparedStatement ps = connection.prepareStatement("SELECT ID FROM program_characteristics");
-             ResultSet res = ps.executeQuery()) {
-            if (res.next()) {
-                final String id = res.getString("ID");
-                if (id != null && !id.isEmpty()) {
-                    return id;
-                }
-            }
-        }
-        return "";
+        return new ProgramCharacteristicsRepository(() -> DatabaseManager.getInstance().con).readId();
     }
 
     public void setID(String ID) {
         try {
-            DatabaseManager databaseManager = DatabaseManager.getInstance();
-            databaseManager.stat = databaseManager.con.prepareStatement("UPDATE program_characteristics set ID = ?");
-            databaseManager.stat.setString(1, ID);
-            databaseManager.stat.executeUpdate();
+            new ProgramCharacteristicsRepository(() -> DatabaseManager.getInstance().con).updateId(ID);
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".setID(ID: " + ID + ")");
         }

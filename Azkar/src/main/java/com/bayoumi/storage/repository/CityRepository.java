@@ -17,31 +17,35 @@ public class CityRepository extends JdbcRepository {
     }
 
     public List<City> findByCountry(String countryCode) throws SQLException {
-        final List<City> cities = new ArrayList<>();
         final String sql = "SELECT country, city, Ar_Name, latitude, longitude, time_zone FROM cityd WHERE country = ? GROUP BY city";
-        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
-            statement.setString(1, countryCode);
-            try (ResultSet res = statement.executeQuery()) {
-                while (res.next()) {
-                    cities.add(mapCity(res));
+        return withConnection(con -> {
+            final List<City> cities = new ArrayList<>();
+            try (PreparedStatement statement = con.prepareStatement(sql)) {
+                statement.setString(1, countryCode);
+                try (ResultSet res = statement.executeQuery()) {
+                    while (res.next()) {
+                        cities.add(mapCity(res));
+                    }
                 }
             }
-        }
-        return cities;
+            return cities;
+        });
     }
 
     public City findByEnglishNameAndCountry(String englishName, String countryCode) throws SQLException {
         final String sql = "SELECT country, city, Ar_Name, latitude, longitude, time_zone FROM cityd WHERE city = ? AND country = ?";
-        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
-            statement.setString(1, englishName);
-            statement.setString(2, countryCode);
-            try (ResultSet res = statement.executeQuery()) {
-                if (res.next()) {
-                    return mapCity(res);
+        return withConnection(con -> {
+            try (PreparedStatement statement = con.prepareStatement(sql)) {
+                statement.setString(1, englishName);
+                statement.setString(2, countryCode);
+                try (ResultSet res = statement.executeQuery()) {
+                    if (res.next()) {
+                        return mapCity(res);
+                    }
                 }
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     private static City mapCity(ResultSet res) throws SQLException {

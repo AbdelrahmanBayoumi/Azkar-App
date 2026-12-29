@@ -17,21 +17,25 @@ public class OnboardingRepository extends JdbcRepository {
 
     public boolean readIsFirstTimeOpened() throws SQLException {
         final String sql = "SELECT isFirstTimeOpened FROM onboarding";
-        try (PreparedStatement ps = requireConnection().prepareStatement(sql);
-             ResultSet res = ps.executeQuery()) {
-            if (res.next()) {
-                return res.getInt("isFirstTimeOpened") == 1;
+        return withConnection(con -> {
+            try (PreparedStatement ps = con.prepareStatement(sql);
+                 ResultSet res = ps.executeQuery()) {
+                if (res.next()) {
+                    return res.getInt("isFirstTimeOpened") == 1;
+                }
             }
-        }
-        return false;
+            return false;
+        });
     }
 
     public void updateFirstTimeOpened(int isFirstTimeOpened) throws SQLException {
         final String sql = "UPDATE onboarding SET isFirstTimeOpened = ?";
-        try (PreparedStatement ps = requireConnection().prepareStatement(sql)) {
-            ps.setInt(1, isFirstTimeOpened);
-            ps.executeUpdate();
-        }
+        withConnection(con -> {
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, isFirstTimeOpened);
+                ps.executeUpdate();
+            }
+        });
     }
 
     public static boolean isFirstTimeOpened() {

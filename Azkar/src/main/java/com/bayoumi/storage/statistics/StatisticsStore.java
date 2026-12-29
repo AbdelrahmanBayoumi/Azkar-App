@@ -4,6 +4,8 @@ import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.KeyValueStore;
 import com.bayoumi.util.Logger;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
@@ -37,8 +39,20 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
      * Increment the counter for a specific statistic
      */
     public void increment(StatisticsType key) {
-        int currentValue = getInt(key);
-        set(key, String.valueOf(currentValue + 1));
+        WriteResult result = null;
+        try {
+            Connection connection = requireConnection();
+            synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
+                int currentValue = Integer.parseInt(getLocked(connection, key, key.getDefaultValue()));
+                result = upsertLocked(connection, key, String.valueOf(currentValue + 1));
+            }
+        } catch (Exception ex) {
+            result = new WriteResult("increment", ex);
+        }
+        if (result != null && result.error != null) {
+            handleWriteError(result.op, result.error);
+        }
     }
 
     public Map<String, String> getAllWithPrefix() {
@@ -54,7 +68,13 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
      */
     public void resetAll() {
         try {
-            DatabaseManager.getInstance().con.prepareStatement("UPDATE " + TABLE_NAME + " SET value = 0").execute();
+            Connection connection = requireConnection();
+            synchronized (connection) {
+                DatabaseManager.ensureConnectionUsable(connection, "Database");
+                try (PreparedStatement ps = connection.prepareStatement("UPDATE " + TABLE_NAME + " SET value = 0")) {
+                    ps.executeUpdate();
+                }
+            }
         } catch (Exception ex) {
             Logger.error("Reset failed on " + TABLE_NAME, ex, getClass().getName() + ".resetAll()");
         }

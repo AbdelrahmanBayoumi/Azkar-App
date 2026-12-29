@@ -17,16 +17,18 @@ public class CountryRepository extends JdbcRepository {
     }
 
     public List<Country> findAll(String locale) throws SQLException {
-        final List<Country> countries = new ArrayList<>();
-        try (PreparedStatement statement = "ar".equals(locale)
-                ? requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY Ar_Name ASC")
-                : requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY En_Name ASC");
-             ResultSet res = statement.executeQuery()) {
-            while (res.next()) {
-                countries.add(mapCountry(res));
+        return withConnection(con -> {
+            final List<Country> countries = new ArrayList<>();
+            try (PreparedStatement statement = "ar".equals(locale)
+                    ? con.prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY Ar_Name ASC")
+                    : con.prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries ORDER BY En_Name ASC");
+                 ResultSet res = statement.executeQuery()) {
+                while (res.next()) {
+                    countries.add(mapCountry(res));
+                }
             }
-        }
-        return countries;
+            return countries;
+        });
     }
 
     public Country findByCodeOrName(String input) throws SQLException {
@@ -34,37 +36,41 @@ public class CountryRepository extends JdbcRepository {
             return null;
         }
         final boolean searchByName = input.length() > 2;
-        try (PreparedStatement statement = searchByName
-                ? requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ? OR En_Name LIKE ?")
-                : requireConnection().prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ?")) {
-            statement.setString(1, input);
-            if (searchByName) {
-                statement.setString(2, "%" + input + "%");
-            }
-            try (ResultSet res = statement.executeQuery()) {
-                if (res.next()) {
-                    return mapCountry(res);
+        return withConnection(con -> {
+            try (PreparedStatement statement = searchByName
+                    ? con.prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ? OR En_Name LIKE ?")
+                    : con.prepareStatement("SELECT Code, En_Name, Ar_Name, dls FROM Countries WHERE Code = ?")) {
+                statement.setString(1, input);
+                if (searchByName) {
+                    statement.setString(2, "%" + input + "%");
+                }
+                try (ResultSet res = statement.executeQuery()) {
+                    if (res.next()) {
+                        return mapCountry(res);
+                    }
                 }
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     public String findDisplayNameByCode(String code) throws SQLException {
         final String sql = "SELECT En_Name, Ar_Name FROM Countries WHERE Code = ?";
-        try (PreparedStatement statement = requireConnection().prepareStatement(sql)) {
-            statement.setString(1, code);
-            try (ResultSet res = statement.executeQuery()) {
-                if (res.next()) {
-                    String arabicName = res.getString("Ar_Name");
-                    if (arabicName == null || arabicName.isEmpty()) {
-                        return res.getString("En_Name");
+        return withConnection(con -> {
+            try (PreparedStatement statement = con.prepareStatement(sql)) {
+                statement.setString(1, code);
+                try (ResultSet res = statement.executeQuery()) {
+                    if (res.next()) {
+                        String arabicName = res.getString("Ar_Name");
+                        if (arabicName == null || arabicName.isEmpty()) {
+                            return res.getString("En_Name");
+                        }
+                        return arabicName;
                     }
-                    return arabicName;
                 }
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     private static Country mapCountry(ResultSet res) throws SQLException {
