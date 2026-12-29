@@ -84,6 +84,23 @@ public class AbsoluteAzkarIOTest {
     }
 
     @Test
+    public void malformedFinalLineWithoutTrailingNewlinePreservesValidRows() throws Exception {
+        File csvFile1 = tempFolder.newFile("final_bad_quote.csv");
+        Files.write(csvFile1.toPath(), "text\nvalid\nbad\"quote".getBytes(StandardCharsets.UTF_8));
+        ParseResult parsed1 = AbsoluteAzkarIO.parseImportFileDetailed(csvFile1);
+        assertEquals(Collections.singletonList("valid"), parsed1.getEntries());
+        assertEquals(1, parsed1.getInvalidRowsCount());
+        assertEquals(3, parsed1.getInvalidRows().get(0).getRowNumber());
+
+        File csvFile2 = tempFolder.newFile("final_trailing_after_quote.csv");
+        Files.write(csvFile2.toPath(), "text\nvalid\n\"abc\"def".getBytes(StandardCharsets.UTF_8));
+        ParseResult parsed2 = AbsoluteAzkarIO.parseImportFileDetailed(csvFile2);
+        assertEquals(Collections.singletonList("valid"), parsed2.getEntries());
+        assertEquals(1, parsed2.getInvalidRowsCount());
+        assertEquals(3, parsed2.getInvalidRows().get(0).getRowNumber());
+    }
+
+    @Test
     public void returnsEmptyListForBlankImportFile() throws Exception {
         File emptyTxt = tempFolder.newFile("empty.txt");
         Files.write(emptyTxt.toPath(), "\n  \r\n\t\n".getBytes(StandardCharsets.UTF_8));

@@ -290,11 +290,12 @@ public class AbsoluteAzkarController implements Initializable {
             ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(selectedFile);
             if (parsed.getEntries().isEmpty()) {
                 if (parsed.getInvalidRowsCount() > 0) {
-                    showInvalidRowsAlertLater(
-                            Alert.AlertType.WARNING,
+                    String preview = formatInvalidRowsPreview(parsed.getInvalidRows());
+                    String summary = String.format(
                             Utility.toUTF(bundle.getString("azkarIO.onlyInvalidRows")),
-                            parsed.getInvalidRows()
+                            parsed.getInvalidRowsCount()
                     );
+                    showInvalidRowsAlertLater(Alert.AlertType.WARNING, summary, preview, parsed.getInvalidRows());
                 } else {
                     showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.emptyFile")));
                 }
@@ -319,13 +320,14 @@ public class AbsoluteAzkarController implements Initializable {
                     summary.getSkippedDuplicatesCount()
             );
             if (parsed.getInvalidRowsCount() > 0) {
+                String preview = formatInvalidRowsPreview(parsed.getInvalidRows());
                 String fullSummary = summaryMessage + "\n" + String.format(
                         Utility.toUTF(bundle.getString("azkarIO.invalidRowsNote")),
                         parsed.getInvalidRowsCount()
                 );
                 Platform.runLater(() -> {
                     AbsoluteZekr.applyLoadedRows(reloadedRows);
-                    showAlertWithInvalidDetails(Alert.AlertType.INFORMATION, fullSummary, parsed.getInvalidRows());
+                    showAlertWithInvalidDetails(Alert.AlertType.INFORMATION, fullSummary, preview, parsed.getInvalidRows());
                 });
             } else {
                 Platform.runLater(() -> {
@@ -344,34 +346,45 @@ public class AbsoluteAzkarController implements Initializable {
         }
     }
 
-    private String formatInvalidRows(List<InvalidRow> invalidRows) {
+    private static final int MAX_PREVIEW_INVALID_ROWS = 50;
+
+    private String formatInvalidRowsPreview(List<InvalidRow> invalidRows) {
+        int limit = Math.min(invalidRows.size(), MAX_PREVIEW_INVALID_ROWS);
         StringBuilder details = new StringBuilder();
-        for (int i = 0; i < invalidRows.size(); i++) {
+        for (int i = 0; i < limit; i++) {
             InvalidRow row = invalidRows.get(i);
             details.append(String.format(
                     Utility.toUTF(bundle.getString("azkarIO.invalidRowItem")),
                     row.getRowNumber(),
                     row.getReason()
             ));
-            if (i < invalidRows.size() - 1) {
+            if (i < limit - 1) {
                 details.append("\n");
             }
+        }
+        if (invalidRows.size() > MAX_PREVIEW_INVALID_ROWS) {
+            details.append("\n").append(String.format(
+                    Utility.toUTF(bundle.getString("azkarIO.invalidRowsPreviewMore")),
+                    invalidRows.size() - MAX_PREVIEW_INVALID_ROWS
+            ));
         }
         return details.toString();
     }
 
-    private void showInvalidRowsAlertLater(Alert.AlertType alertType, String message, List<InvalidRow> invalidRows) {
-        Platform.runLater(() -> showAlertWithInvalidDetails(alertType, message, invalidRows));
+    private void showInvalidRowsAlertLater(Alert.AlertType alertType, String message,
+                                           String previewText, List<InvalidRow> invalidRows) {
+        Platform.runLater(() -> showAlertWithInvalidDetails(alertType, message, previewText, invalidRows));
     }
 
-    private void showAlertWithInvalidDetails(Alert.AlertType alertType, String message, List<InvalidRow> invalidRows) {
+    private void showAlertWithInvalidDetails(Alert.AlertType alertType, String message,
+                                             String previewText, List<InvalidRow> invalidRows) {
         Alert alert = new Alert(alertType);
         alert.setHeaderText(null);
         alert.setContentText(message);
-        TextArea detailsArea = new TextArea(formatInvalidRows(invalidRows));
+        TextArea detailsArea = new TextArea(previewText);
         detailsArea.setEditable(false);
         detailsArea.setWrapText(true);
-        detailsArea.setPrefRowCount(Math.min(10, Math.max(4, invalidRows.size())));
+        detailsArea.setPrefRowCount(Math.min(10, Math.max(4, Math.min(invalidRows.size(), MAX_PREVIEW_INVALID_ROWS))));
         alert.getDialogPane().setExpandableContent(detailsArea);
         alert.getDialogPane().setExpanded(true);
         alert.getDialogPane().getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
@@ -379,7 +392,34 @@ public class AbsoluteAzkarController implements Initializable {
         if (alert.getDialogPane().getScene() != null && alert.getDialogPane().getScene().getWindow() instanceof Stage) {
             HelperMethods.SetIcon((Stage) alert.getDialogPane().getScene().getWindow());
         }
-        alert.showAndWait();
+
+        ButtonType saveReportBtn = new ButtonType(Utility.toUTF(bundle.getString("azkarIO.saveReport")));
+        ButtonType okBtn = new ButtonType(Utility.toUTF(bundle.getString("Ok")), ButtonBar.ButtonData.OK_DONE);
+        alert.getButtonTypes().setAll(saveReportBtn, okBtn);
+
+        Optional<ButtonType> choice = alert.showAndWait();
+        if (choice.isPresent() && choice.get() == saveReportBtn) {
+            saveInvalidRowsReport(invalidRows);
+        }
+    }
+
+    private void saveInvalidRowsReport(List<InvalidRow> invalidRows) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle(Utility.toUTF(bundle.getString("azkarIO.saveReportTitle")));
+        fileChooser.setInitialFileName("azkar-invalid-rows.txt");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Text (*.txt)", "*.txt"));
+        File reportFile = fileChooser.showSaveDialog(root.getScene().getWindow());
+        if (reportFile == null) {
+            return;
+        }
+        new Thread(() -> {
+            try {
+                AbsoluteAzkarIO.writeInvalidRowsReport(invalidRows, reportFile);
+            } catch (Exception ex) {
+                Logger.error(null, ex, getClass().getName() + ".saveInvalidRowsReport()");
+                showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.exportError")));
+            }
+        }).start();
     }
 
     private void runExportTask(File targetFile) {

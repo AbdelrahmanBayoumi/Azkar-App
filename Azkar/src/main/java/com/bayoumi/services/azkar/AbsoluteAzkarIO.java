@@ -148,6 +148,36 @@ public class AbsoluteAzkarIO {
         }
     }
 
+    public static void writeInvalidRowsReport(List<InvalidRow> invalidRows, File targetFile) throws IOException {
+        Objects.requireNonNull(invalidRows, "invalidRows must not be null");
+        Objects.requireNonNull(targetFile, "targetFile must not be null");
+        Path targetPath = targetFile.toPath().toAbsolutePath();
+        Path parentDir = targetPath.getParent();
+        if (parentDir != null) {
+            Files.createDirectories(parentDir);
+        }
+        Path tempFile = Files.createTempFile(parentDir, ".azkar-errors-", ".tmp");
+        boolean moved = false;
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
+                for (InvalidRow row : invalidRows) {
+                    writer.write("Row " + row.getRowNumber() + ": " + row.getReason());
+                    writer.newLine();
+                }
+            }
+            moveAtomicallyWithFallback(tempFile, targetPath);
+            moved = true;
+        } finally {
+            if (!moved) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup of temporary report file.
+                }
+            }
+        }
+    }
+
     public static List<String> parseImportFile(File sourceFile) throws IOException {
         return parseImportFileDetailed(sourceFile).getEntries();
     }
@@ -299,7 +329,7 @@ public class AbsoluteAzkarIO {
                 } else {
                     invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
                     i = skipToEndOfLine(content, rowStartIndex);
-                    physicalLineNumber = countNewlines(content, 0, i) + 1;
+                    physicalLineNumber = currentRowNumber + 1;
                     currentRowNumber = physicalLineNumber;
                     rowStartIndex = i + 1;
                     currentRow.clear();
@@ -322,7 +352,7 @@ public class AbsoluteAzkarIO {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
                 // Rewind to the original row's end-of-line so a quote on the next line isn't consumed.
                 i = skipToEndOfLine(content, rowStartIndex);
-                physicalLineNumber = countNewlines(content, 0, i) + 1;
+                physicalLineNumber = currentRowNumber + 1;
                 currentRowNumber = physicalLineNumber;
                 rowStartIndex = i + 1;
                 currentRow.clear();
@@ -369,7 +399,8 @@ public class AbsoluteAzkarIO {
 
     private static int countNewlines(String content, int startInclusive, int endInclusive) {
         int count = 0;
-        for (int i = startInclusive; i <= endInclusive; i++) {
+        int limit = Math.min(endInclusive, content.length() - 1);
+        for (int i = startInclusive; i <= limit; i++) {
             char ch = content.charAt(i);
             if (ch == '\r' || ch == '\n') {
                 i = skipCrLfPair(content, i, ch);
