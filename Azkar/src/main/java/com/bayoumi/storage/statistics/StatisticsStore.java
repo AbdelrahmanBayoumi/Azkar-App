@@ -1,9 +1,10 @@
 package com.bayoumi.storage.statistics;
 
-import com.bayoumi.storage.DatabaseManager;
 import com.bayoumi.storage.KeyValueStore;
 import com.bayoumi.util.Logger;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
@@ -37,8 +38,15 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
      * Increment the counter for a specific statistic
      */
     public void increment(StatisticsType key) {
-        int currentValue = getInt(key);
-        set(key, String.valueOf(currentValue + 1));
+        try {
+            Connection connection = requireConnection();
+            synchronized (connection) {
+                int currentValue = getInt(key);
+                set(key, String.valueOf(currentValue + 1));
+            }
+        } catch (Exception ex) {
+            Logger.error("Increment failed on " + TABLE_NAME, ex, getClass().getName() + ".increment()");
+        }
     }
 
     public Map<String, String> getAllWithPrefix() {
@@ -54,7 +62,12 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
      */
     public void resetAll() {
         try {
-            DatabaseManager.getInstance().con.prepareStatement("UPDATE " + TABLE_NAME + " SET value = 0").execute();
+            Connection connection = requireConnection();
+            synchronized (connection) {
+                try (PreparedStatement ps = connection.prepareStatement("UPDATE " + TABLE_NAME + " SET value = 0")) {
+                    ps.executeUpdate();
+                }
+            }
         } catch (Exception ex) {
             Logger.error("Reset failed on " + TABLE_NAME, ex, getClass().getName() + ".resetAll()");
         }

@@ -9,13 +9,12 @@ import java.sql.*;
 public class DatabaseManager {
 
     private static DatabaseManager databaseManager = null;
-    public PreparedStatement stat = null;
     public Connection con = null;
 
     private DatabaseManager() {
     }
 
-    public static DatabaseManager getInstance() {
+    public static synchronized DatabaseManager getInstance() {
         if (databaseManager == null) {
             databaseManager = new DatabaseManager();
         }
@@ -74,12 +73,14 @@ public class DatabaseManager {
         if (connection == null) {
             throw new SQLException("Database connection is not initialized");
         }
-        try (PreparedStatement ps = connection.prepareStatement("SELECT ID FROM program_characteristics");
-             ResultSet res = ps.executeQuery()) {
-            if (res.next()) {
-                final String id = res.getString("ID");
-                if (id != null && !id.isEmpty()) {
-                    return id;
+        synchronized (connection) {
+            try (PreparedStatement ps = connection.prepareStatement("SELECT ID FROM program_characteristics");
+                 ResultSet res = ps.executeQuery()) {
+                if (res.next()) {
+                    final String id = res.getString("ID");
+                    if (id != null && !id.isEmpty()) {
+                        return id;
+                    }
                 }
             }
         }
@@ -88,10 +89,16 @@ public class DatabaseManager {
 
     public void setID(String ID) {
         try {
-            DatabaseManager databaseManager = DatabaseManager.getInstance();
-            databaseManager.stat = databaseManager.con.prepareStatement("UPDATE program_characteristics set ID = ?");
-            databaseManager.stat.setString(1, ID);
-            databaseManager.stat.executeUpdate();
+            Connection connection = DatabaseManager.getInstance().con;
+            if (connection == null) {
+                throw new SQLException("Database connection is not initialized");
+            }
+            synchronized (connection) {
+                try (PreparedStatement ps = connection.prepareStatement("UPDATE program_characteristics set ID = ?")) {
+                    ps.setString(1, ID);
+                    ps.executeUpdate();
+                }
+            }
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".setID(ID: " + ID + ")");
         }
