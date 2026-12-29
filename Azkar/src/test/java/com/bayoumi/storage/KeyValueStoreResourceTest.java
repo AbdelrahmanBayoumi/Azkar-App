@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -262,11 +263,13 @@ public class KeyValueStoreResourceTest {
 
         AtomicBoolean errorHandled = new AtomicBoolean(false);
         AtomicBoolean heldLockDuringError = new AtomicBoolean(false);
+        AtomicReference<String> capturedOp = new AtomicReference<>();
         TestKeyValueStore store = new TestKeyValueStore() {
             @Override
             protected void handleWriteError(String op, Exception ex) {
                 errorHandled.set(true);
                 heldLockDuringError.set(Thread.holdsLock(failing));
+                capturedOp.set(op);
             }
         };
 
@@ -274,11 +277,14 @@ public class KeyValueStoreResourceTest {
         store.set(TestKey.ALPHA, "value");
         assertTrue("handleWriteError must run on set() failure", errorHandled.get());
         assertFalse("handleWriteError must not hold connection monitor during set()", heldLockDuringError.get());
+        assertEquals("insert", capturedOp.get());
 
         errorHandled.set(false);
         heldLockDuringError.set(false);
+        capturedOp.set(null);
         assertEquals("defaultA", store.get(TestKey.ALPHA));
         assertTrue("handleWriteError must run on get() default-insert failure", errorHandled.get());
         assertFalse("handleWriteError must not hold connection monitor during get()", heldLockDuringError.get());
+        assertEquals("insert", capturedOp.get());
     }
 }

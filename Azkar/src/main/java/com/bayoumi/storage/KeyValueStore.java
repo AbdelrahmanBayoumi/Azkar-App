@@ -63,31 +63,28 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     public void set(K key, String value) {
-        String op = "set";
-        Exception error = null;
+        WriteResult result = null;
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
                 DatabaseManager.ensureConnectionUsable(connection, "Database");
-                op = upsertLocked(connection, key, value);
+                result = upsertLocked(connection, key, value);
             }
         } catch (Exception ex) {
-            error = ex;
+            result = new WriteResult("set", ex);
         }
-        if (error != null) {
-            handleWriteError(op, error);
+        if (result != null && result.error != null) {
+            handleWriteError(result.op, result.error);
         }
     }
 
-    protected String upsertLocked(Connection connection, K key, String value) throws SQLException {
+    protected WriteResult upsertLocked(Connection connection, K key, String value) {
         if (exists(connection, key)) {
             Logger.debug("[KeyValueStore] Update >> " + key + ": [" + value + "]");
-            update(connection, key, value);
-            return "update";
+            return new WriteResult("update", tryWrite(() -> update(connection, key, value)));
         }
         Logger.debug("[KeyValueStore] Insert >> " + key + ": [" + value + "]");
-        insert(connection, key, value);
-        return "insert";
+        return new WriteResult("insert", tryWrite(() -> insert(connection, key, value)));
     }
 
     private boolean exists(Connection connection, K key) {
@@ -228,6 +225,16 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         ReadResult(boolean found, String value) {
             this.found = found;
             this.value = value;
+        }
+    }
+
+    protected static final class WriteResult {
+        public final String op;
+        public final Exception error;
+
+        public WriteResult(String op, Exception error) {
+            this.op = op;
+            this.error = error;
         }
     }
 
