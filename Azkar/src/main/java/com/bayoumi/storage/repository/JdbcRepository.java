@@ -57,23 +57,12 @@ abstract class JdbcRepository {
         Connection con = requireConnection();
         synchronized (con) {
             ensureUsable(con);
-            boolean previousAutoCommit = con.getAutoCommit();
-            boolean startedTransaction = false;
+            boolean startedTransaction = beginIfAutoCommit(con);
             boolean committed = false;
             boolean rollbackSucceeded = false;
             Throwable primaryException = null;
 
             try {
-                if (previousAutoCommit) {
-                    try {
-                        con.setAutoCommit(false);
-                    } catch (Throwable startEx) {
-                        DatabaseManager.markConnectionCompromised(con);
-                        throw startEx;
-                    }
-                    startedTransaction = true;
-                }
-
                 R result = action.apply(con);
                 if (startedTransaction) {
                     con.commit();
@@ -83,29 +72,52 @@ abstract class JdbcRepository {
             } catch (Throwable ex) {
                 primaryException = ex;
                 if (startedTransaction) {
-                    try {
-                        con.rollback();
-                        rollbackSucceeded = true;
-                    } catch (Throwable rollbackEx) {
-                        DatabaseManager.markConnectionCompromised(con);
-                        ex.addSuppressed(rollbackEx);
-                    }
+                    rollbackSucceeded = rollbackQuietly(con, ex);
                 }
                 rethrow(ex);
                 return null; // unreachable
             } finally {
                 if (startedTransaction && (committed || rollbackSucceeded)) {
-                    try {
-                        con.setAutoCommit(true);
-                    } catch (Throwable restoreEx) {
-                        DatabaseManager.markConnectionCompromised(con);
-                        if (primaryException != null) {
-                            primaryException.addSuppressed(restoreEx);
-                        } else {
-                            rethrow(restoreEx);
-                        }
-                    }
+                    restoreAutoCommit(con, primaryException);
                 }
+            }
+        }
+    }
+
+    private static boolean beginIfAutoCommit(Connection con) throws SQLException {
+        if (!con.getAutoCommit()) {
+            return false;
+        }
+        try {
+            con.setAutoCommit(false);
+            return true;
+        } catch (Throwable startEx) {
+            DatabaseManager.markConnectionCompromised(con);
+            rethrow(startEx);
+            return false; // unreachable
+        }
+    }
+
+    private static boolean rollbackQuietly(Connection con, Throwable primaryException) {
+        try {
+            con.rollback();
+            return true;
+        } catch (Throwable rollbackEx) {
+            DatabaseManager.markConnectionCompromised(con);
+            primaryException.addSuppressed(rollbackEx);
+            return false;
+        }
+    }
+
+    private static void restoreAutoCommit(Connection con, Throwable primaryException) throws SQLException {
+        try {
+            con.setAutoCommit(true);
+        } catch (Throwable restoreEx) {
+            DatabaseManager.markConnectionCompromised(con);
+            if (primaryException != null) {
+                primaryException.addSuppressed(restoreEx);
+            } else {
+                rethrow(restoreEx);
             }
         }
     }

@@ -35,6 +35,7 @@ public class DatabaseManager {
     private DatabaseManager() {
     }
 
+    // skipcq: JAVA-S1049 Singleton intentionally returned directly while callers and tests still access `con`; revisit when `con` is encapsulated.
     public static synchronized DatabaseManager getInstance() {
         if (databaseManager == null) {
             databaseManager = new DatabaseManager();
