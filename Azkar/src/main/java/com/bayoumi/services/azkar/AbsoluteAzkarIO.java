@@ -304,6 +304,9 @@ public class AbsoluteAzkarIO {
         StringBuilder field = new StringBuilder();
         boolean fieldClosed = false;
         boolean closingQuoteFollowsBoundary = false;
+        boolean hasRecoveryCandidate = false;
+        int recoveryLineStart = 0;
+        int recoveryStartLine = 1;
         int currentRowNumber = 1;
         int physicalLineNumber = 1;
         int currentLineStartIndex = 0;
@@ -319,32 +322,50 @@ public class AbsoluteAzkarIO {
                     int closingIndex = findClosingQuote(content, i, field);
                     if (closingIndex < 0) {
                         invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
-                        i = skipToEndOfLine(content, quotedFieldLineStart);
-                        physicalLineNumber = quotedFieldStartLine + 1;
+                        if (hasRecoveryCandidate) {
+                            i = skipToEndOfLine(content, recoveryLineStart);
+                            physicalLineNumber = recoveryStartLine + 1;
+                        } else {
+                            i = skipToEndOfLine(content, quotedFieldLineStart);
+                            physicalLineNumber = quotedFieldStartLine + 1;
+                        }
                         currentRowNumber = physicalLineNumber;
                         currentLineStartIndex = i + 1;
                         currentRow.clear();
                         field.setLength(0);
                         fieldClosed = false;
                         closingQuoteFollowsBoundary = false;
+                        hasRecoveryCandidate = false;
                         continue;
                     }
-                    physicalLineNumber += countNewlines(content, i, closingIndex);
+                    int crossedNewlines = countNewlines(content, i, closingIndex);
+                    physicalLineNumber += crossedNewlines;
                     currentLineStartIndex = lastLineStartBetween(content, i, closingIndex, currentLineStartIndex);
                     char prev = closingIndex > 0 ? content.charAt(closingIndex - 1) : '\n';
                     closingQuoteFollowsBoundary = prev == '\n' || prev == '\r' || prev == ',';
+                    if (crossedNewlines > 0 && closingQuoteFollowsBoundary && !hasRecoveryCandidate) {
+                        hasRecoveryCandidate = true;
+                        recoveryLineStart = quotedFieldLineStart;
+                        recoveryStartLine = quotedFieldStartLine;
+                    }
                     fieldClosed = true;
                     i = closingIndex;
                 } else {
                     invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
-                    i = skipToEndOfLine(content, i);
-                    physicalLineNumber++;
+                    if (hasRecoveryCandidate) {
+                        i = skipToEndOfLine(content, recoveryLineStart);
+                        physicalLineNumber = recoveryStartLine + 1;
+                    } else {
+                        i = skipToEndOfLine(content, i);
+                        physicalLineNumber++;
+                    }
                     currentRowNumber = physicalLineNumber;
                     currentLineStartIndex = i + 1;
                     currentRow.clear();
                     field.setLength(0);
                     fieldClosed = false;
                     closingQuoteFollowsBoundary = false;
+                    hasRecoveryCandidate = false;
                 }
             } else if (ch == ',') {
                 currentRow.add(field.toString());
@@ -357,13 +378,17 @@ public class AbsoluteAzkarIO {
                 currentRow = new ArrayList<>();
                 fieldClosed = false;
                 closingQuoteFollowsBoundary = false;
+                hasRecoveryCandidate = false;
                 physicalLineNumber++;
                 currentRowNumber = physicalLineNumber;
                 currentLineStartIndex = i + 1;
             } else if (fieldClosed) {
                 invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
                 // Rewind to the physical line where the quoted field began when a later opening quote was matched.
-                if (closingQuoteFollowsBoundary) {
+                if (hasRecoveryCandidate) {
+                    i = skipToEndOfLine(content, recoveryLineStart);
+                    physicalLineNumber = recoveryStartLine + 1;
+                } else if (closingQuoteFollowsBoundary) {
                     i = skipToEndOfLine(content, quotedFieldLineStart);
                     physicalLineNumber = quotedFieldStartLine + 1;
                 } else {
@@ -376,6 +401,7 @@ public class AbsoluteAzkarIO {
                 field.setLength(0);
                 fieldClosed = false;
                 closingQuoteFollowsBoundary = false;
+                hasRecoveryCandidate = false;
             } else {
                 field.append(ch);
             }

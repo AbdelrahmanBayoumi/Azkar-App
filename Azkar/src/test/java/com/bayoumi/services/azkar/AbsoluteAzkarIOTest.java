@@ -184,6 +184,18 @@ public class AbsoluteAzkarIOTest {
     }
 
     @Test
+    public void unclosedQuoteBeforeCommaPrefixedQuotedFieldPreservesValidRows() throws Exception {
+        File csv = tempFolder.newFile("unclosed_before_comma_quoted.csv");
+        String content = "text\n\"broken\nvalid\n\",hello\"\nnext\n";
+        Files.write(csv.toPath(), content.getBytes(StandardCharsets.UTF_8));
+
+        ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(csv);
+        assertEquals(Arrays.asList("valid", ",hello", "next"), parsed.getEntries());
+        assertEquals(1, parsed.getInvalidRowsCount());
+        assertEquals(2, parsed.getInvalidRows().get(0).getRowNumber());
+    }
+
+    @Test
     public void exportCsvQuotesSemicolonDelimitedFormulaText() throws Exception {
         File csv = tempFolder.newFile("semicolon_formula.csv");
         List<String> azkar = Collections.singletonList("ذكر;=1+1");

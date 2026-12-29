@@ -95,7 +95,9 @@ public class AbsoluteAzkarController implements Initializable {
     public void initialize(URL location, ResourceBundle resources) {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
         tableConfiguration();
-        AbsoluteZekr.fetchData();
+        if (!ioInProgress.get()) {
+            AbsoluteZekr.fetchData();
+        }
         setupExpandOnHover(returnToDefaultBTN);
         setupExpandOnHover(importBTN);
         setupExpandOnHover(exportBTN);

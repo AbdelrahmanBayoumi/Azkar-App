@@ -33,28 +33,26 @@ public class AzkarService {
         Platform.runLater(NotificationOwnerManager::init);
         azkarPeriodsController.setFrequencyLabel();
         absoluteAzkarTask = null;
-        absoluteAzkarTask = new EditablePeriodTimerTask(()
-                -> {
-            if (AbsoluteZekr.absoluteZekrObservableList.isEmpty()) {
+        absoluteAzkarTask = new EditablePeriodTimerTask(() -> Platform.runLater(() -> {
+            int size = AbsoluteZekr.absoluteZekrObservableList.size();
+            if (size == 0) {
                 return;
             }
 
             AbsoluteZekr currentZekr;
-            if (currentZekrIndex >= 0 && currentZekrIndex < AbsoluteZekr.absoluteZekrObservableList.size()) {
+            if (currentZekrIndex >= 0 && currentZekrIndex < size) {
                 currentZekr = AbsoluteZekr.absoluteZekrObservableList.get(currentZekrIndex);
             } else {
                 currentZekr = AbsoluteZekr.absoluteZekrObservableList.get(0); // Fallback to the first item
             }
             StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_SHOWN);
-
-            Platform.runLater(()
-                    -> Notification.create(new NotificationContent(currentZekr.getText(), null),
+            Notification.create(new NotificationContent(currentZekr.getText(), null),
                     Settings.getInstance().getAzkarSettings().getAzkarDuration(),
                     Settings.getInstance().getNotificationSettings().getPosition(),
                     () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
-                    new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume())));
-            currentZekrIndex = (currentZekrIndex + 1) % AbsoluteZekr.absoluteZekrObservableList.size();
-        },
+                    new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume()));
+            currentZekrIndex = (currentZekrIndex + 1) % size;
+        }),
                 azkarPeriodsController::getPeriod);
         absoluteAzkarTask.updateTimer();
     }

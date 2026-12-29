@@ -147,25 +147,37 @@ public class AbsoluteZekrRepository extends JdbcRepository {
             boolean previousAutoCommit = connection.getAutoCommit();
             if (previousAutoCommit) {
                 connection.setAutoCommit(false);
+                boolean committed = false;
+                boolean rolledBack = false;
                 try {
                     T result = work.execute(connection);
                     connection.commit();
+                    committed = true;
                     return result;
-                } catch (Exception ex) {
+                } catch (Throwable ex) {
                     try {
                         connection.rollback();
+                        rolledBack = true;
                     } catch (SQLException rollbackEx) {
                         ex.addSuppressed(rollbackEx);
                     }
                     if (ex instanceof SQLException) {
                         throw (SQLException) ex;
                     }
+                    if (ex instanceof RuntimeException) {
+                        throw (RuntimeException) ex;
+                    }
+                    if (ex instanceof Error) {
+                        throw (Error) ex;
+                    }
                     throw new SQLException(errorMessage, ex);
                 } finally {
-                    try {
-                        connection.setAutoCommit(true);
-                    } catch (SQLException ignored) {
-                        // Best-effort autoCommit restoration if connection became unusable.
+                    if (committed || rolledBack) {
+                        try {
+                            connection.setAutoCommit(true);
+                        } catch (SQLException ignored) {
+                            // Best-effort autoCommit restoration if connection became unusable.
+                        }
                     }
                 }
             }
@@ -178,7 +190,7 @@ public class AbsoluteZekrRepository extends JdbcRepository {
                     // Driver may not support explicit savepoint release.
                 }
                 return result;
-            } catch (Exception ex) {
+            } catch (Throwable ex) {
                 try {
                     connection.rollback(savepoint);
                 } catch (SQLException rollbackEx) {
@@ -186,6 +198,12 @@ public class AbsoluteZekrRepository extends JdbcRepository {
                 }
                 if (ex instanceof SQLException) {
                     throw (SQLException) ex;
+                }
+                if (ex instanceof RuntimeException) {
+                    throw (RuntimeException) ex;
+                }
+                if (ex instanceof Error) {
+                    throw (Error) ex;
                 }
                 throw new SQLException(errorMessage, ex);
             }

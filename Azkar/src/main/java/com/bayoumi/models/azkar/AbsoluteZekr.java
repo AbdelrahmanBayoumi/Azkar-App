@@ -111,7 +111,10 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         return false;
     }
 
+    private static long refreshGeneration = 0;
+
     public static void applyLoadedRows(List<ZekrRow> rows) {
+        refreshGeneration++;
         List<AbsoluteZekr> loaded = new ArrayList<>(rows.size());
         for (ZekrRow row : rows) {
             loaded.add(new AbsoluteZekr(row.getId(), row.getText()));
@@ -120,6 +123,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
     }
 
     public static void applyLoadedRowsBatched(List<ZekrRow> rows, int batchSize, Runnable onComplete) {
+        final long generation = ++refreshGeneration;
         final int safeBatchSize = Math.max(1, batchSize);
         absoluteZekrObservableList.clear();
         if (rows.isEmpty()) {
@@ -128,10 +132,14 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             }
             return;
         }
-        scheduleNextBatch(rows, 0, safeBatchSize, onComplete);
+        scheduleNextBatch(rows, 0, safeBatchSize, generation, onComplete);
     }
 
-    private static void scheduleNextBatch(List<ZekrRow> rows, int offset, int batchSize, Runnable onComplete) {
+    private static void scheduleNextBatch(List<ZekrRow> rows, int offset, int batchSize,
+                                          long generation, Runnable onComplete) {
+        if (generation != refreshGeneration) {
+            return;
+        }
         int end = Math.min(offset + batchSize, rows.size());
         List<AbsoluteZekr> chunk = new ArrayList<>(end - offset);
         for (int i = offset; i < end; i++) {
@@ -140,7 +148,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         }
         absoluteZekrObservableList.addAll(chunk);
         if (end < rows.size()) {
-            Platform.runLater(() -> scheduleNextBatch(rows, end, batchSize, onComplete));
+            Platform.runLater(() -> scheduleNextBatch(rows, end, batchSize, generation, onComplete));
         } else if (onComplete != null) {
             onComplete.run();
         }
