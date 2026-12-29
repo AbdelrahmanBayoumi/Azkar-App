@@ -12,20 +12,22 @@ import com.bayoumi.util.gui.notfication.NotificationContent;
 import com.bayoumi.util.gui.notfication.NotificationOwnerManager;
 import javafx.application.Platform;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 public class AzkarService {
 
-    private static EditablePeriodTimerTask absoluteAzkarTask;
+    private static final AtomicReference<EditablePeriodTimerTask> ABSOLUTE_AZKAR_TASK = new AtomicReference<>();
     private static int currentZekrIndex = 0;
 
     public static void stopService() {
-        final EditablePeriodTimerTask task = absoluteAzkarTask;
+        final EditablePeriodTimerTask task = ABSOLUTE_AZKAR_TASK.get();
         if (task != null) {
             task.stopTask();
         }
     }
 
     public static void updateTimer() {
-        final EditablePeriodTimerTask task = absoluteAzkarTask;
+        final EditablePeriodTimerTask task = ABSOLUTE_AZKAR_TASK.get();
         if (task != null) {
             task.updateTimer();
         }
@@ -34,8 +36,7 @@ public class AzkarService {
     public static void init(AzkarPeriodsController azkarPeriodsController) {
         Platform.runLater(NotificationOwnerManager::init);
         azkarPeriodsController.setFrequencyLabel();
-        absoluteAzkarTask = null;
-        absoluteAzkarTask = new EditablePeriodTimerTask(() -> Platform.runLater(() -> {
+        EditablePeriodTimerTask task = new EditablePeriodTimerTask(() -> Platform.runLater(() -> {
             int size = AbsoluteZekr.absoluteZekrObservableList.size();
             if (size == 0) {
                 return;
@@ -56,6 +57,7 @@ public class AzkarService {
             currentZekrIndex = (currentZekrIndex + 1) % size;
         }),
                 azkarPeriodsController::getPeriod);
-        absoluteAzkarTask.updateTimer();
+        ABSOLUTE_AZKAR_TASK.set(task);
+        task.updateTimer();
     }
 }
