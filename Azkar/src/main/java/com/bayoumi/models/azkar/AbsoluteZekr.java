@@ -2,6 +2,8 @@ package com.bayoumi.models.azkar;
 
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository.ZekrRow;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
@@ -112,22 +114,21 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
 
     public static boolean fetchData() {
         try {
-            List<AbsoluteZekr> loaded = new ArrayList<>();
-            Connection connection = DatabaseManager.getInstance().con;
-            synchronized (connection) {
-                try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM absolute_zekr");
-                     ResultSet res = statement.executeQuery()) {
-                    while (res.next()) {
-                        loaded.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
-                    }
-                }
-            }
-            absoluteZekrObservableList.setAll(loaded);
+            List<ZekrRow> rows = new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).findAll();
+            applyLoadedRows(rows);
             return true;
         } catch (Exception ex) {
             Logger.error(null, ex, AbsoluteZekr.class.getName() + ".fetchData()");
         }
         return false;
+    }
+
+    public static void applyLoadedRows(List<ZekrRow> rows) {
+        List<AbsoluteZekr> loaded = new ArrayList<>(rows.size());
+        for (ZekrRow row : rows) {
+            loaded.add(new AbsoluteZekr(row.getId(), row.getText()));
+        }
+        absoluteZekrObservableList.setAll(loaded);
     }
 
     public void update(Event event) {

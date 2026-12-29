@@ -1,21 +1,28 @@
 package com.bayoumi.services.azkar;
 
+import com.bayoumi.storage.repository.AbsoluteZekrRepository;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository.BatchImportResult;
+
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 
 public class AbsoluteAzkarIO {
 
@@ -27,21 +34,43 @@ public class AbsoluteAzkarIO {
         IMPORT_AS_NEW
     }
 
+    public static final class InvalidRow {
+        private final int rowNumber;
+        private final String reason;
+
+        public InvalidRow(int rowNumber, String reason) {
+            this.rowNumber = rowNumber;
+            this.reason = reason;
+        }
+
+        public int getRowNumber() {
+            return rowNumber;
+        }
+
+        public String getReason() {
+            return reason;
+        }
+    }
+
     public static final class ParseResult {
         private final List<String> entries;
-        private final int invalidRowsCount;
+        private final List<InvalidRow> invalidRows;
 
-        public ParseResult(List<String> entries, int invalidRowsCount) {
+        public ParseResult(List<String> entries, List<InvalidRow> invalidRows) {
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
-            this.invalidRowsCount = invalidRowsCount;
+            this.invalidRows = Collections.unmodifiableList(new ArrayList<>(invalidRows));
         }
 
         public List<String> getEntries() {
             return entries;
         }
 
+        public List<InvalidRow> getInvalidRows() {
+            return invalidRows;
+        }
+
         public int getInvalidRowsCount() {
-            return invalidRowsCount;
+            return invalidRows.size();
         }
     }
 
@@ -70,26 +99,53 @@ public class AbsoluteAzkarIO {
         Objects.requireNonNull(azkarTexts, "azkarTexts must not be null");
         Objects.requireNonNull(targetFile, "targetFile must not be null");
         boolean isCsv = isCsvFile(targetFile);
+        Path targetPath = targetFile.toPath().toAbsolutePath();
+        Path parentDir = targetPath.getParent();
+        if (parentDir != null) {
+            Files.createDirectories(parentDir);
+        }
+        Path tempFile = Files.createTempFile(parentDir, ".azkar-export-", ".tmp");
         int exportedCount = 0;
-        try (BufferedWriter writer = Files.newBufferedWriter(targetFile.toPath(), StandardCharsets.UTF_8)) {
-            if (isCsv) {
-                // Write UTF-8 BOM so Excel opens Arabic CSV exports without encoding corruption.
-                writer.write(UTF8_BOM);
-                writer.write("text");
-                writer.newLine();
-            }
-            for (String text : azkarTexts) {
-                if (text == null || text.trim().isEmpty()) {
-                    continue;
+        boolean moved = false;
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
+                if (isCsv) {
+                    // Write UTF-8 BOM so Excel opens Arabic CSV exports without encoding corruption.
+                    writer.write(UTF8_BOM);
+                    writer.write("text");
+                    writer.newLine();
                 }
-                String trimmed = text.trim();
-                String formatted = isCsv ? escapeCsvField(trimmed) : trimmed.replaceAll("\\R+", " ");
-                writer.write(formatted);
-                writer.newLine();
-                exportedCount++;
+                for (String text : azkarTexts) {
+                    if (text == null || text.trim().isEmpty()) {
+                        continue;
+                    }
+                    String trimmed = text.trim();
+                    String formatted = isCsv ? escapeCsvField(trimmed) : trimmed.replaceAll("\\R+", " ");
+                    writer.write(formatted);
+                    writer.newLine();
+                    exportedCount++;
+                }
+            }
+            moveAtomicallyWithFallback(tempFile, targetPath);
+            moved = true;
+            return exportedCount;
+        } finally {
+            if (!moved) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup of temporary export file.
+                }
             }
         }
-        return exportedCount;
+    }
+
+    private static void moveAtomicallyWithFallback(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     public static List<String> parseImportFile(File sourceFile) throws IOException {
@@ -98,14 +154,21 @@ public class AbsoluteAzkarIO {
 
     public static ParseResult parseImportFileDetailed(File sourceFile) throws IOException {
         Objects.requireNonNull(sourceFile, "sourceFile must not be null");
-        String rawContent = new String(Files.readAllBytes(sourceFile.toPath()), StandardCharsets.UTF_8);
+        String rawContent = decodeStrictUtf8(Files.readAllBytes(sourceFile.toPath()));
         if (rawContent.startsWith(UTF8_BOM)) {
             rawContent = rawContent.substring(1);
         }
         if (isCsvFile(sourceFile)) {
             return parseCsvFirstColumn(rawContent);
         }
-        return new ParseResult(filterNonEmptyEntries(parsePlainTextLines(rawContent)), 0);
+        return new ParseResult(filterNonEmptyEntries(parsePlainTextLines(rawContent)), Collections.emptyList());
+    }
+
+    private static String decodeStrictUtf8(byte[] bytes) throws CharacterCodingException {
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        return decoder.decode(ByteBuffer.wrap(bytes)).toString();
     }
 
     public static ImportSummary importIntoDatabase(Connection connection, List<String> candidates) throws SQLException {
@@ -118,59 +181,11 @@ public class AbsoluteAzkarIO {
         Objects.requireNonNull(candidates, "candidates must not be null");
         Objects.requireNonNull(duplicatePolicy, "duplicatePolicy must not be null");
 
-        synchronized (connection) {
-            boolean previousAutoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                if (duplicatePolicy == DuplicatePolicy.REPLACE) {
-                    try (PreparedStatement clearStmt = connection.prepareStatement("DELETE FROM absolute_zekr;")) {
-                        clearStmt.executeUpdate();
-                    }
-                }
-                Set<String> seenTexts = duplicatePolicy == DuplicatePolicy.IMPORT_AS_NEW
-                        ? new HashSet<>()
-                        : loadExistingTexts(connection);
-
-                int addedCount = 0;
-                int skippedCount = 0;
-                try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
-                    for (String candidate : candidates) {
-                        String trimmed = candidate == null ? "" : candidate.trim();
-                        if (trimmed.isEmpty()) {
-                            continue;
-                        }
-                        if (duplicatePolicy == DuplicatePolicy.IMPORT_AS_NEW || seenTexts.add(trimmed)) {
-                            insertStatement.setString(1, trimmed);
-                            insertStatement.addBatch();
-                            addedCount++;
-                        } else {
-                            skippedCount++;
-                        }
-                    }
-                    if (addedCount > 0) {
-                        insertStatement.executeBatch();
-                    }
-                }
-                connection.commit();
-                return new ImportSummary(addedCount, skippedCount);
-            } catch (Exception ex) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackEx) {
-                    ex.addSuppressed(rollbackEx);
-                }
-                if (ex instanceof SQLException) {
-                    throw (SQLException) ex;
-                }
-                throw new SQLException("Failed to import Azkar batch", ex);
-            } finally {
-                try {
-                    connection.setAutoCommit(previousAutoCommit);
-                } catch (SQLException ignored) {
-                    // Best-effort autoCommit restoration if connection became unusable.
-                }
-            }
-        }
+        boolean skipExisting = duplicatePolicy == DuplicatePolicy.SKIP;
+        boolean replaceMatchingOnly = duplicatePolicy == DuplicatePolicy.REPLACE;
+        BatchImportResult result = new AbsoluteZekrRepository(() -> connection)
+                .importBatch(candidates, skipExisting, replaceMatchingOnly);
+        return new ImportSummary(result.getAddedCount(), result.getSkippedDuplicatesCount());
     }
 
     private static List<String> filterNonEmptyEntries(List<String> rawEntries) {
@@ -186,20 +201,6 @@ public class AbsoluteAzkarIO {
         return entries;
     }
 
-    private static Set<String> loadExistingTexts(Connection connection) throws SQLException {
-        Set<String> existingTexts = new HashSet<>();
-        try (PreparedStatement statement = connection.prepareStatement("SELECT text FROM absolute_zekr");
-             ResultSet resultSet = statement.executeQuery()) {
-            while (resultSet.next()) {
-                String existing = resultSet.getString(1);
-                if (existing != null) {
-                    existingTexts.add(existing.trim());
-                }
-            }
-        }
-        return existingTexts;
-    }
-
     private static boolean isCsvFile(File file) {
         return file.getName().toLowerCase(Locale.ROOT).endsWith(".csv");
     }
@@ -207,31 +208,30 @@ public class AbsoluteAzkarIO {
     private static List<String> parsePlainTextLines(String content) {
         String[] lines = content.split("\\R");
         List<String> entries = new ArrayList<>(lines.length);
-        for (String line : lines) {
-            entries.add(line);
-        }
+        Collections.addAll(entries, lines);
         return entries;
     }
 
     private static ParseResult parseCsvFirstColumn(String content) {
         CsvParseOutcome parsedRows = parseCsvRows(content);
         List<String> firstColumn = new ArrayList<>(parsedRows.rows.size());
-        int invalidRows = parsedRows.invalidRowsCount;
-        for (int rowIndex = 0; rowIndex < parsedRows.rows.size(); rowIndex++) {
-            List<String> row = parsedRows.rows.get(rowIndex);
+        List<InvalidRow> invalidRows = new ArrayList<>(parsedRows.invalidRows);
+        for (ParsedRow parsedRow : parsedRows.rows) {
+            List<String> row = parsedRow.cells;
             if (isBlankRow(row)) {
                 continue;
             }
-            String value = row.get(0).trim();
-            if (rowIndex == 0 && "text".equalsIgnoreCase(value)) {
+            String value = unescapeFormulaPrefix(row.get(0).trim());
+            if (parsedRow.rowNumber == 1 && "text".equalsIgnoreCase(value)) {
                 continue;
             }
             if (value.isEmpty()) {
-                invalidRows++;
+                invalidRows.add(new InvalidRow(parsedRow.rowNumber, "Empty first column"));
                 continue;
             }
             firstColumn.add(value);
         }
+        invalidRows.sort(Comparator.comparingInt(InvalidRow::getRowNumber));
         return new ParseResult(firstColumn, invalidRows);
     }
 
@@ -247,62 +247,93 @@ public class AbsoluteAzkarIO {
         return true;
     }
 
-    private static final class CsvParseOutcome {
-        private final List<List<String>> rows;
-        private final int invalidRowsCount;
+    private static final class ParsedRow {
+        private final int rowNumber;
+        private final List<String> cells;
 
-        private CsvParseOutcome(List<List<String>> rows, int invalidRowsCount) {
+        private ParsedRow(int rowNumber, List<String> cells) {
+            this.rowNumber = rowNumber;
+            this.cells = cells;
+        }
+    }
+
+    private static final class CsvParseOutcome {
+        private final List<ParsedRow> rows;
+        private final List<InvalidRow> invalidRows;
+
+        private CsvParseOutcome(List<ParsedRow> rows, List<InvalidRow> invalidRows) {
             this.rows = rows;
-            this.invalidRowsCount = invalidRowsCount;
+            this.invalidRows = invalidRows;
         }
     }
 
     private static CsvParseOutcome parseCsvRows(String content) {
-        List<List<String>> rows = new ArrayList<>();
+        List<ParsedRow> rows = new ArrayList<>();
+        List<InvalidRow> invalidRows = new ArrayList<>();
         List<String> currentRow = new ArrayList<>();
         StringBuilder field = new StringBuilder();
-        boolean currentRowInvalid = false;
-        int invalidRowsCount = 0;
+        boolean fieldClosed = false;
+        int currentRowNumber = 1;
+        int physicalLineNumber = 1;
 
         for (int i = 0; i < content.length(); i++) {
             char ch = content.charAt(i);
-            if (currentRowInvalid) {
-                if (ch == '\r' || ch == '\n') {
-                    i = skipCrLfPair(content, i, ch);
+            if (ch == '"') {
+                if (!fieldClosed && field.length() == 0) {
+                    int closingIndex = findClosingQuote(content, i, field);
+                    if (closingIndex < 0) {
+                        invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
+                        i = skipToEndOfLine(content, i);
+                        physicalLineNumber++;
+                        currentRowNumber = physicalLineNumber;
+                        currentRow.clear();
+                        field.setLength(0);
+                        fieldClosed = false;
+                        continue;
+                    }
+                    physicalLineNumber += countNewlines(content, i, closingIndex);
+                    fieldClosed = true;
+                    i = closingIndex;
+                } else {
+                    invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
+                    i = skipToEndOfLine(content, i);
+                    physicalLineNumber++;
+                    currentRowNumber = physicalLineNumber;
                     currentRow.clear();
                     field.setLength(0);
-                    currentRowInvalid = false;
+                    fieldClosed = false;
                 }
-                continue;
-            }
-            if (ch == '"' && field.length() == 0) {
-                int closingIndex = findClosingQuote(content, i, field);
-                if (closingIndex < 0) {
-                    invalidRowsCount++;
-                    currentRowInvalid = true;
-                    currentRow.clear();
-                    field.setLength(0);
-                    break;
-                }
-                i = closingIndex;
             } else if (ch == ',') {
                 currentRow.add(field.toString());
                 field.setLength(0);
+                fieldClosed = false;
             } else if (ch == '\r' || ch == '\n') {
                 i = skipCrLfPair(content, i, ch);
-                finishRow(rows, currentRow, field);
+                finishRow(rows, currentRowNumber, currentRow, field);
                 currentRow = new ArrayList<>();
+                fieldClosed = false;
+                physicalLineNumber++;
+                currentRowNumber = physicalLineNumber;
+            } else if (fieldClosed) {
+                invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
+                i = skipToEndOfLine(content, i);
+                physicalLineNumber++;
+                currentRowNumber = physicalLineNumber;
+                currentRow.clear();
+                field.setLength(0);
+                fieldClosed = false;
             } else {
                 field.append(ch);
             }
         }
-        if (!currentRowInvalid && (field.length() > 0 || !currentRow.isEmpty())) {
-            finishRow(rows, currentRow, field);
+        if (field.length() > 0 || !currentRow.isEmpty() || fieldClosed) {
+            finishRow(rows, currentRowNumber, currentRow, field);
         }
-        return new CsvParseOutcome(rows, invalidRowsCount);
+        return new CsvParseOutcome(rows, invalidRows);
     }
 
     private static int findClosingQuote(String content, int openingQuoteIndex, StringBuilder field) {
+        int startLen = field.length();
         for (int i = openingQuoteIndex + 1; i < content.length(); i++) {
             char ch = content.charAt(i);
             if (ch == '"') {
@@ -316,7 +347,30 @@ public class AbsoluteAzkarIO {
                 field.append(ch);
             }
         }
+        field.setLength(startLen);
         return -1;
+    }
+
+    private static int skipToEndOfLine(String content, int fromIndex) {
+        for (int i = fromIndex; i < content.length(); i++) {
+            char ch = content.charAt(i);
+            if (ch == '\r' || ch == '\n') {
+                return skipCrLfPair(content, i, ch);
+            }
+        }
+        return content.length();
+    }
+
+    private static int countNewlines(String content, int startInclusive, int endInclusive) {
+        int count = 0;
+        for (int i = startInclusive; i <= endInclusive; i++) {
+            char ch = content.charAt(i);
+            if (ch == '\r' || ch == '\n') {
+                i = skipCrLfPair(content, i, ch);
+                count++;
+            }
+        }
+        return count;
     }
 
     private static int skipCrLfPair(String content, int index, char ch) {
@@ -326,18 +380,34 @@ public class AbsoluteAzkarIO {
         return index;
     }
 
-    private static void finishRow(List<List<String>> rows, List<String> currentRow, StringBuilder field) {
+    private static void finishRow(List<ParsedRow> rows, int rowNumber, List<String> currentRow, StringBuilder field) {
         currentRow.add(field.toString());
-        rows.add(currentRow);
+        rows.add(new ParsedRow(rowNumber, currentRow));
         field.setLength(0);
     }
 
-    private static String escapeCsvField(String value) {
-        boolean needsQuotes = value.contains(",") || value.contains("\"")
-                || value.contains("\n") || value.contains("\r");
-        if (!needsQuotes) {
-            return value;
+    private static boolean startsWithFormulaPrefix(String value) {
+        if (value.isEmpty()) {
+            return false;
         }
-        return '"' + value.replace("\"", "\"\"") + '"';
+        char first = value.charAt(0);
+        return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
+    }
+
+    private static String unescapeFormulaPrefix(String value) {
+        if (value.length() >= 2 && value.charAt(0) == '\'' && startsWithFormulaPrefix(value.substring(1))) {
+            return value.substring(1);
+        }
+        return value;
+    }
+
+    private static String escapeCsvField(String value) {
+        String safeValue = startsWithFormulaPrefix(value) ? "'" + value : value;
+        boolean needsQuotes = safeValue.contains(",") || safeValue.contains("\"")
+                || safeValue.contains("\n") || safeValue.contains("\r");
+        if (!needsQuotes) {
+            return safeValue;
+        }
+        return '"' + safeValue.replace("\"", "\"\"") + '"';
     }
 }

@@ -1,0 +1,182 @@
+package com.bayoumi.storage.repository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+
+public class AbsoluteZekrRepository extends JdbcRepository {
+
+    public static final class ZekrRow {
+        private final int id;
+        private final String text;
+
+        public ZekrRow(int id, String text) {
+            this.id = id;
+            this.text = text;
+        }
+
+        public int getId() {
+            return id;
+        }
+
+        public String getText() {
+            return text;
+        }
+    }
+
+    public static final class BatchImportResult {
+        private final int addedCount;
+        private final int skippedDuplicatesCount;
+
+        public BatchImportResult(int addedCount, int skippedDuplicatesCount) {
+            this.addedCount = addedCount;
+            this.skippedDuplicatesCount = skippedDuplicatesCount;
+        }
+
+        public int getAddedCount() {
+            return addedCount;
+        }
+
+        public int getSkippedDuplicatesCount() {
+            return skippedDuplicatesCount;
+        }
+    }
+
+    public AbsoluteZekrRepository(Supplier<Connection> connectionSupplier) {
+        super(connectionSupplier, "Database");
+    }
+
+    public List<ZekrRow> findAll() throws SQLException {
+        final Connection connection = requireConnection();
+        final List<ZekrRow> rows = new ArrayList<>();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("SELECT id, text FROM absolute_zekr");
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    rows.add(new ZekrRow(resultSet.getInt("id"), resultSet.getString("text")));
+                }
+            }
+        }
+        return rows;
+    }
+
+    public List<String> findAllTexts() throws SQLException {
+        final Connection connection = requireConnection();
+        final List<String> texts = new ArrayList<>();
+        synchronized (connection) {
+            try (PreparedStatement statement = connection.prepareStatement("SELECT text FROM absolute_zekr");
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    String value = resultSet.getString("text");
+                    if (value != null) {
+                        texts.add(value);
+                    }
+                }
+            }
+        }
+        return texts;
+    }
+
+    public BatchImportResult importBatch(List<String> candidates, boolean skipExisting,
+                                         boolean replaceMatchingOnly) throws SQLException {
+        final Connection connection = requireConnection();
+        synchronized (connection) {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                if (replaceMatchingOnly) {
+                    deleteMatchingTexts(connection, collectUniqueTrimmed(candidates));
+                }
+                Set<String> seenTexts = (skipExisting && !replaceMatchingOnly)
+                        ? loadExistingTrimmedTexts(connection)
+                        : new HashSet<>();
+
+                int addedCount = 0;
+                int skippedCount = 0;
+                try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
+                    for (String candidate : candidates) {
+                        String trimmed = candidate == null ? "" : candidate.trim();
+                        if (trimmed.isEmpty()) {
+                            continue;
+                        }
+                        if ((!skipExisting && !replaceMatchingOnly) || seenTexts.add(trimmed)) {
+                            insertStatement.setString(1, trimmed);
+                            insertStatement.addBatch();
+                            addedCount++;
+                        } else {
+                            skippedCount++;
+                        }
+                    }
+                    if (addedCount > 0) {
+                        insertStatement.executeBatch();
+                    }
+                }
+                connection.commit();
+                return new BatchImportResult(addedCount, skippedCount);
+            } catch (Exception ex) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+                if (ex instanceof SQLException) {
+                    throw (SQLException) ex;
+                }
+                throw new SQLException("Failed to import Azkar batch", ex);
+            } finally {
+                try {
+                    connection.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                    // Best-effort autoCommit restoration if connection became unusable.
+                }
+            }
+        }
+    }
+
+    private static Set<String> collectUniqueTrimmed(List<String> candidates) {
+        Set<String> unique = new LinkedHashSet<>();
+        for (String candidate : candidates) {
+            if (candidate != null) {
+                String trimmed = candidate.trim();
+                if (!trimmed.isEmpty()) {
+                    unique.add(trimmed);
+                }
+            }
+        }
+        return unique;
+    }
+
+    private static void deleteMatchingTexts(Connection connection, Set<String> textsToReplace) throws SQLException {
+        if (textsToReplace.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement deleteStatement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE TRIM(text) = ?")) {
+            for (String text : textsToReplace) {
+                deleteStatement.setString(1, text);
+                deleteStatement.addBatch();
+            }
+            deleteStatement.executeBatch();
+        }
+    }
+
+    private static Set<String> loadExistingTrimmedTexts(Connection connection) throws SQLException {
+        Set<String> existingTexts = new HashSet<>();
+        try (PreparedStatement statement = connection.prepareStatement("SELECT text FROM absolute_zekr");
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                String existing = resultSet.getString("text");
+                if (existing != null) {
+                    existingTexts.add(existing.trim());
+                }
+            }
+        }
+        return existingTexts;
+    }
+}

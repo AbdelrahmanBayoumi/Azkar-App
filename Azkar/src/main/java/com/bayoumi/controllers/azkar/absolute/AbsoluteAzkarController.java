@@ -6,8 +6,11 @@ import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.azkar.AbsoluteAzkarIO;
 import com.bayoumi.services.azkar.AbsoluteAzkarIO.DuplicatePolicy;
 import com.bayoumi.services.azkar.AbsoluteAzkarIO.ImportSummary;
+import com.bayoumi.services.azkar.AbsoluteAzkarIO.InvalidRow;
 import com.bayoumi.services.azkar.AbsoluteAzkarIO.ParseResult;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository.ZekrRow;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
@@ -40,11 +43,11 @@ import javafx.stage.Stage;
 
 import java.io.File;
 import java.net.URL;
+import java.nio.charset.CharacterCodingException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.ResourceBundle;
-import java.util.stream.Collectors;
 
 public class AbsoluteAzkarController implements Initializable {
     private final BooleanProperty ioInProgress = new SimpleBooleanProperty(false);
@@ -194,11 +197,8 @@ public class AbsoluteAzkarController implements Initializable {
                 return;
             }
         }
-        List<String> azkarSnapshot = AbsoluteZekr.absoluteZekrObservableList.stream()
-                .map(AbsoluteZekr::getText)
-                .collect(Collectors.toList());
         ioInProgress.set(true);
-        new Thread(() -> runExportTask(azkarSnapshot, resolvedTarget)).start();
+        new Thread(() -> runExportTask(resolvedTarget)).start();
     }
 
     private DuplicatePolicy promptDuplicatePolicy() {
@@ -255,8 +255,11 @@ public class AbsoluteAzkarController implements Initializable {
     private void runImportTask(File selectedFile, DuplicatePolicy policy) {
         try {
             ParseResult parsed = AbsoluteAzkarIO.parseImportFileDetailed(selectedFile);
-            if (parsed.getEntries().isEmpty() && parsed.getInvalidRowsCount() == 0) {
-                showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.emptyFile")));
+            if (parsed.getEntries().isEmpty()) {
+                String message = parsed.getInvalidRowsCount() > 0
+                        ? Utility.toUTF(bundle.getString("azkarIO.onlyInvalidRows")) + "\n" + formatInvalidRows(parsed.getInvalidRows())
+                        : Utility.toUTF(bundle.getString("azkarIO.emptyFile"));
+                showAlertLater(Alert.AlertType.WARNING, message);
                 return;
             }
             ImportSummary summary = AbsoluteAzkarIO.importIntoDatabase(
@@ -264,6 +267,14 @@ public class AbsoluteAzkarController implements Initializable {
                     parsed.getEntries(),
                     policy
             );
+            List<ZekrRow> reloadedRows;
+            try {
+                reloadedRows = new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).findAll();
+            } catch (Exception reloadEx) {
+                Logger.error(null, reloadEx, getClass().getName() + ".runImportTask.reload()");
+                showAlertLater(Alert.AlertType.WARNING, Utility.toUTF(bundle.getString("azkarIO.importRefreshError")));
+                return;
+            }
             StringBuilder message = new StringBuilder(String.format(
                     Utility.toUTF(bundle.getString("azkarIO.importSuccess")),
                     summary.getAddedCount(),
@@ -273,13 +284,16 @@ public class AbsoluteAzkarController implements Initializable {
                 message.append("\n").append(String.format(
                         Utility.toUTF(bundle.getString("azkarIO.invalidRowsNote")),
                         parsed.getInvalidRowsCount()
-                ));
+                )).append("\n").append(formatInvalidRows(parsed.getInvalidRows()));
             }
             String finalMessage = message.toString();
             Platform.runLater(() -> {
-                AbsoluteZekr.fetchData();
+                AbsoluteZekr.applyLoadedRows(reloadedRows);
                 BuilderUI.showOkAlert(Alert.AlertType.INFORMATION, finalMessage, bundle);
             });
+        } catch (CharacterCodingException encodingEx) {
+            Logger.warn("Invalid UTF-8 encoding in import file: " + selectedFile.getName(), encodingEx);
+            showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.encodingError")));
         } catch (Exception ex) {
             Logger.error(null, ex, getClass().getName() + ".runImportTask()");
             showAlertLater(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString("azkarIO.importError")));
@@ -288,9 +302,31 @@ public class AbsoluteAzkarController implements Initializable {
         }
     }
 
-    private void runExportTask(List<String> azkarSnapshot, File targetFile) {
+    private String formatInvalidRows(List<InvalidRow> invalidRows) {
+        int maxShown = 15;
+        StringBuilder details = new StringBuilder();
+        int limit = Math.min(invalidRows.size(), maxShown);
+        for (int i = 0; i < limit; i++) {
+            InvalidRow row = invalidRows.get(i);
+            details.append("- ")
+                    .append(String.format(Utility.toUTF(bundle.getString("azkarIO.invalidRowItem")), row.getRowNumber(), row.getReason()));
+            if (i < limit - 1) {
+                details.append("\n");
+            }
+        }
+        if (invalidRows.size() > maxShown) {
+            details.append("\n").append(String.format(
+                    Utility.toUTF(bundle.getString("azkarIO.invalidRowsMore")),
+                    invalidRows.size() - maxShown
+            ));
+        }
+        return details.toString();
+    }
+
+    private void runExportTask(File targetFile) {
         try {
-            int exportedCount = AbsoluteAzkarIO.exportAzkar(azkarSnapshot, targetFile);
+            List<String> dbSnapshot = new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con).findAllTexts();
+            int exportedCount = AbsoluteAzkarIO.exportAzkar(dbSnapshot, targetFile);
             String message = String.format(Utility.toUTF(bundle.getString("azkarIO.exportSuccess")), exportedCount);
             showAlertLater(Alert.AlertType.INFORMATION, message);
         } catch (Exception ex) {
