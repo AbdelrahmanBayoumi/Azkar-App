@@ -18,14 +18,16 @@ public class AzkarService {
     private static int currentZekrIndex = 0;
 
     public static void stopService() {
-        if (AzkarService.absoluteAzkarTask != null) {
-            AzkarService.absoluteAzkarTask.stopTask();
+        final EditablePeriodTimerTask task = absoluteAzkarTask;
+        if (task != null) {
+            task.stopTask();
         }
     }
 
     public static void updateTimer() {
-        if (AzkarService.absoluteAzkarTask != null) {
-            AzkarService.absoluteAzkarTask.updateTimer();
+        final EditablePeriodTimerTask task = absoluteAzkarTask;
+        if (task != null) {
+            task.updateTimer();
         }
     }
 

@@ -144,70 +144,91 @@ public class AbsoluteZekrRepository extends JdbcRepository {
 
     private <T> T runInTransaction(Connection connection, String errorMessage, SqlWork<T> work) throws SQLException {
         synchronized (connection) {
-            boolean previousAutoCommit = connection.getAutoCommit();
-            if (previousAutoCommit) {
-                connection.setAutoCommit(false);
-                boolean committed = false;
-                boolean rolledBack = false;
-                try {
-                    T result = work.execute(connection);
-                    connection.commit();
-                    committed = true;
-                    return result;
-                } catch (Throwable ex) {
-                    try {
-                        connection.rollback();
-                        rolledBack = true;
-                    } catch (SQLException rollbackEx) {
-                        ex.addSuppressed(rollbackEx);
-                    }
-                    if (ex instanceof SQLException) {
-                        throw (SQLException) ex;
-                    }
-                    if (ex instanceof RuntimeException) {
-                        throw (RuntimeException) ex;
-                    }
-                    if (ex instanceof Error) {
-                        throw (Error) ex;
-                    }
-                    throw new SQLException(errorMessage, ex);
-                } finally {
-                    if (committed || rolledBack) {
-                        try {
-                            connection.setAutoCommit(true);
-                        } catch (SQLException ignored) {
-                            // Best-effort autoCommit restoration if connection became unusable.
-                        }
-                    }
-                }
+            if (connection.getAutoCommit()) {
+                return executeWithManagedTransaction(connection, errorMessage, work);
             }
-            Savepoint savepoint = connection.setSavepoint();
-            try {
-                T result = work.execute(connection);
-                try {
-                    connection.releaseSavepoint(savepoint);
-                } catch (SQLException ignored) {
-                    // Driver may not support explicit savepoint release.
-                }
-                return result;
-            } catch (Throwable ex) {
-                try {
-                    connection.rollback(savepoint);
-                } catch (SQLException rollbackEx) {
-                    ex.addSuppressed(rollbackEx);
-                }
-                if (ex instanceof SQLException) {
-                    throw (SQLException) ex;
-                }
-                if (ex instanceof RuntimeException) {
-                    throw (RuntimeException) ex;
-                }
-                if (ex instanceof Error) {
-                    throw (Error) ex;
-                }
-                throw new SQLException(errorMessage, ex);
+            return executeWithSavepoint(connection, errorMessage, work);
+        }
+    }
+
+    private <T> T executeWithManagedTransaction(Connection connection, String errorMessage,
+                                                SqlWork<T> work) throws SQLException {
+        connection.setAutoCommit(false);
+        boolean committed = false;
+        boolean rolledBack = false;
+        try {
+            T result = work.execute(connection);
+            connection.commit();
+            committed = true;
+            return result;
+        } catch (Throwable ex) {
+            rolledBack = tryRollback(connection, ex);
+            throw rethrowTransactionFailure(ex, errorMessage);
+        } finally {
+            if (committed || rolledBack) {
+                restoreAutoCommitQuietly(connection);
             }
         }
+    }
+
+    private <T> T executeWithSavepoint(Connection connection, String errorMessage,
+                                       SqlWork<T> work) throws SQLException {
+        Savepoint savepoint = connection.setSavepoint();
+        try {
+            T result = work.execute(connection);
+            releaseSavepointQuietly(connection, savepoint);
+            return result;
+        } catch (Throwable ex) {
+            tryRollbackToSavepoint(connection, savepoint, ex);
+            throw rethrowTransactionFailure(ex, errorMessage);
+        }
+    }
+
+    private static boolean tryRollback(Connection connection, Throwable original) {
+        try {
+            connection.rollback();
+            return true;
+        } catch (SQLException rollbackEx) {
+            original.addSuppressed(rollbackEx);
+            return false;
+        }
+    }
+
+    private static void tryRollbackToSavepoint(Connection connection, Savepoint savepoint, Throwable original) {
+        try {
+            connection.rollback(savepoint);
+        } catch (SQLException rollbackEx) {
+            original.addSuppressed(rollbackEx);
+        }
+    }
+
+    private static void releaseSavepointQuietly(Connection connection, Savepoint savepoint) {
+        try {
+            connection.releaseSavepoint(savepoint);
+        } catch (SQLException ignored) {
+            // Driver may not support explicit savepoint release.
+        }
+    }
+
+    private static void restoreAutoCommitQuietly(Connection connection) {
+        try {
+            connection.setAutoCommit(true);
+        } catch (SQLException ignored) {
+            // Best-effort autoCommit restoration if connection became unusable.
+        }
+    }
+
+    private static SQLException rethrowTransactionFailure(Throwable ex, String errorMessage) {
+        if (ex instanceof SQLException) {
+            return (SQLException) ex;
+        }
+        if (ex instanceof RuntimeException) {
+            throw (RuntimeException) ex;
+        }
+        if (ex instanceof Error) {
+            throw (Error) ex;
+        }
+        return new SQLException(errorMessage, ex);
     }
 
     public BatchImportResult importBatch(List<String> candidates, boolean skipExisting,

@@ -297,119 +297,141 @@ public class AbsoluteAzkarIO {
         }
     }
 
-    private static CsvParseOutcome parseCsvRows(String content) {
-        List<ParsedRow> rows = new ArrayList<>();
-        List<InvalidRow> invalidRows = new ArrayList<>();
-        List<String> currentRow = new ArrayList<>();
-        StringBuilder field = new StringBuilder();
-        boolean fieldClosed = false;
-        boolean closingQuoteFollowsBoundary = false;
-        boolean hasRecoveryCandidate = false;
-        int recoveryLineStart = 0;
-        int recoveryStartLine = 1;
-        int currentRowNumber = 1;
-        int physicalLineNumber = 1;
-        int currentLineStartIndex = 0;
-        int quotedFieldLineStart = 0;
-        int quotedFieldStartLine = 1;
+    private static final class CsvParserState {
+        private final String content;
+        private final List<ParsedRow> rows = new ArrayList<>();
+        private final List<InvalidRow> invalidRows = new ArrayList<>();
+        private List<String> currentRow = new ArrayList<>();
+        private final StringBuilder field = new StringBuilder();
+        private boolean fieldClosed = false;
+        private boolean closingQuoteFollowsBoundary = false;
+        private boolean hasRecoveryCandidate = false;
+        private int recoveryLineStart = 0;
+        private int recoveryStartLine = 1;
+        private int currentRowNumber = 1;
+        private int physicalLineNumber = 1;
+        private int currentLineStartIndex = 0;
+        private int quotedFieldLineStart = 0;
+        private int quotedFieldStartLine = 1;
 
-        for (int i = 0; i < content.length(); i++) {
-            char ch = content.charAt(i);
-            if (ch == '"') {
-                if (!fieldClosed && field.length() == 0) {
-                    quotedFieldLineStart = currentLineStartIndex;
-                    quotedFieldStartLine = physicalLineNumber;
-                    int closingIndex = findClosingQuote(content, i, field);
-                    if (closingIndex < 0) {
-                        invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
-                        if (hasRecoveryCandidate) {
-                            i = skipToEndOfLine(content, recoveryLineStart);
-                            physicalLineNumber = recoveryStartLine + 1;
-                        } else {
-                            i = skipToEndOfLine(content, quotedFieldLineStart);
-                            physicalLineNumber = quotedFieldStartLine + 1;
-                        }
-                        currentRowNumber = physicalLineNumber;
-                        currentLineStartIndex = i + 1;
-                        currentRow.clear();
-                        field.setLength(0);
-                        fieldClosed = false;
-                        closingQuoteFollowsBoundary = false;
-                        hasRecoveryCandidate = false;
-                        continue;
-                    }
-                    int crossedNewlines = countNewlines(content, i, closingIndex);
-                    physicalLineNumber += crossedNewlines;
-                    currentLineStartIndex = lastLineStartBetween(content, i, closingIndex, currentLineStartIndex);
-                    char prev = closingIndex > 0 ? content.charAt(closingIndex - 1) : '\n';
-                    closingQuoteFollowsBoundary = prev == '\n' || prev == '\r' || prev == ',';
-                    if (crossedNewlines > 0 && closingQuoteFollowsBoundary && !hasRecoveryCandidate) {
-                        hasRecoveryCandidate = true;
-                        recoveryLineStart = quotedFieldLineStart;
-                        recoveryStartLine = quotedFieldStartLine;
-                    }
-                    fieldClosed = true;
-                    i = closingIndex;
-                } else {
-                    invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
-                    if (hasRecoveryCandidate) {
-                        i = skipToEndOfLine(content, recoveryLineStart);
-                        physicalLineNumber = recoveryStartLine + 1;
-                    } else {
-                        i = skipToEndOfLine(content, i);
-                        physicalLineNumber++;
-                    }
-                    currentRowNumber = physicalLineNumber;
-                    currentLineStartIndex = i + 1;
-                    currentRow.clear();
-                    field.setLength(0);
-                    fieldClosed = false;
-                    closingQuoteFollowsBoundary = false;
-                    hasRecoveryCandidate = false;
-                }
-            } else if (ch == ',') {
-                currentRow.add(field.toString());
-                field.setLength(0);
-                fieldClosed = false;
-                closingQuoteFollowsBoundary = false;
-            } else if (ch == '\r' || ch == '\n') {
-                i = skipCrLfPair(content, i, ch);
-                finishRow(rows, currentRowNumber, currentRow, field);
-                currentRow = new ArrayList<>();
-                fieldClosed = false;
-                closingQuoteFollowsBoundary = false;
-                hasRecoveryCandidate = false;
-                physicalLineNumber++;
-                currentRowNumber = physicalLineNumber;
-                currentLineStartIndex = i + 1;
-            } else if (fieldClosed) {
-                invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
-                // Rewind to the physical line where the quoted field began when a later opening quote was matched.
-                if (hasRecoveryCandidate) {
-                    i = skipToEndOfLine(content, recoveryLineStart);
-                    physicalLineNumber = recoveryStartLine + 1;
-                } else if (closingQuoteFollowsBoundary) {
-                    i = skipToEndOfLine(content, quotedFieldLineStart);
-                    physicalLineNumber = quotedFieldStartLine + 1;
-                } else {
-                    i = skipToEndOfLine(content, i);
-                    physicalLineNumber++;
-                }
-                currentRowNumber = physicalLineNumber;
-                currentLineStartIndex = i + 1;
-                currentRow.clear();
-                field.setLength(0);
-                fieldClosed = false;
-                closingQuoteFollowsBoundary = false;
-                hasRecoveryCandidate = false;
-            } else {
-                field.append(ch);
+        private CsvParserState(String content) {
+            this.content = content;
+        }
+
+        private CsvParseOutcome parse() {
+            for (int i = 0; i < content.length(); i++) {
+                i = processChar(i, content.charAt(i));
             }
+            if (field.length() > 0 || !currentRow.isEmpty() || fieldClosed) {
+                finishRow(rows, currentRowNumber, currentRow, field);
+            }
+            return new CsvParseOutcome(rows, invalidRows);
         }
-        if (field.length() > 0 || !currentRow.isEmpty() || fieldClosed) {
+
+        private int processChar(int i, char ch) {
+            if (ch == '"') {
+                return handleQuote(i);
+            }
+            if (ch == ',') {
+                handleComma();
+                return i;
+            }
+            if (ch == '\r' || ch == '\n') {
+                return handleNewline(i, ch);
+            }
+            if (fieldClosed) {
+                return handleUnexpectedAfterQuote(i);
+            }
+            field.append(ch);
+            return i;
+        }
+
+        private int handleQuote(int i) {
+            if (fieldClosed || field.length() != 0) {
+                invalidRows.add(new InvalidRow(currentRowNumber, "Malformed quote placement"));
+                return recoverFromLineOrRecovery(i, false);
+            }
+            quotedFieldLineStart = currentLineStartIndex;
+            quotedFieldStartLine = physicalLineNumber;
+            int closingIndex = findClosingQuote(content, i, field);
+            if (closingIndex < 0) {
+                invalidRows.add(new InvalidRow(currentRowNumber, "Unclosed quote"));
+                return recoverFromLineOrRecovery(i, true);
+            }
+            int crossedNewlines = countNewlines(content, i, closingIndex);
+            physicalLineNumber += crossedNewlines;
+            currentLineStartIndex = lastLineStartBetween(content, i, closingIndex, currentLineStartIndex);
+            closingQuoteFollowsBoundary = isPrecededByBoundary(content, closingIndex);
+            if (crossedNewlines > 0 && closingQuoteFollowsBoundary && !hasRecoveryCandidate) {
+                hasRecoveryCandidate = true;
+                recoveryLineStart = quotedFieldLineStart;
+                recoveryStartLine = quotedFieldStartLine;
+            }
+            fieldClosed = true;
+            return closingIndex;
+        }
+
+        private void handleComma() {
+            currentRow.add(field.toString());
+            field.setLength(0);
+            fieldClosed = false;
+            closingQuoteFollowsBoundary = false;
+        }
+
+        private int handleNewline(int i, char ch) {
+            int nextIndex = skipCrLfPair(content, i, ch);
             finishRow(rows, currentRowNumber, currentRow, field);
+            currentRow = new ArrayList<>();
+            resetRowFlags();
+            physicalLineNumber++;
+            currentRowNumber = physicalLineNumber;
+            currentLineStartIndex = nextIndex + 1;
+            return nextIndex;
         }
-        return new CsvParseOutcome(rows, invalidRows);
+
+        private int handleUnexpectedAfterQuote(int i) {
+            invalidRows.add(new InvalidRow(currentRowNumber, "Unexpected character after closing quote"));
+            // Rewind to the physical line where the quoted field began when a later opening quote was matched.
+            return recoverFromLineOrRecovery(i, closingQuoteFollowsBoundary);
+        }
+
+        private int recoverFromLineOrRecovery(int i, boolean preferQuotedLine) {
+            int endOfLine;
+            if (hasRecoveryCandidate) {
+                endOfLine = skipToEndOfLine(content, recoveryLineStart);
+                physicalLineNumber = recoveryStartLine + 1;
+            } else if (preferQuotedLine) {
+                endOfLine = skipToEndOfLine(content, quotedFieldLineStart);
+                physicalLineNumber = quotedFieldStartLine + 1;
+            } else {
+                endOfLine = skipToEndOfLine(content, i);
+                physicalLineNumber++;
+            }
+            currentRowNumber = physicalLineNumber;
+            currentLineStartIndex = endOfLine + 1;
+            currentRow.clear();
+            field.setLength(0);
+            resetRowFlags();
+            return endOfLine;
+        }
+
+        private void resetRowFlags() {
+            fieldClosed = false;
+            closingQuoteFollowsBoundary = false;
+            hasRecoveryCandidate = false;
+        }
+    }
+
+    private static boolean isPrecededByBoundary(String content, int index) {
+        if (index <= 0) {
+            return true;
+        }
+        char prev = content.charAt(index - 1);
+        return prev == '\n' || prev == '\r' || prev == ',';
+    }
+
+    private static CsvParseOutcome parseCsvRows(String content) {
+        return new CsvParserState(content).parse();
     }
 
     private static int findClosingQuote(String content, int openingQuoteIndex, StringBuilder field) {
