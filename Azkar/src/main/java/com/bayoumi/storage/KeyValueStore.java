@@ -63,21 +63,31 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     }
 
     public void set(K key, String value) {
+        String op = "set";
+        Exception error = null;
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
                 DatabaseManager.ensureConnectionUsable(connection, "Database");
-                if (exists(connection, key)) {
-                    Logger.debug("[KeyValueStore] Update >> " + key + ": [" + value + "]");
-                    update(connection, key, value);
-                } else {
-                    Logger.debug("[KeyValueStore] Insert >> " + key + ": [" + value + "]");
-                    insert(connection, key, value);
-                }
+                op = upsertLocked(connection, key, value);
             }
         } catch (Exception ex) {
-            handleWriteError("set", ex);
+            error = ex;
         }
+        if (error != null) {
+            handleWriteError(op, error);
+        }
+    }
+
+    protected String upsertLocked(Connection connection, K key, String value) throws SQLException {
+        if (exists(connection, key)) {
+            Logger.debug("[KeyValueStore] Update >> " + key + ": [" + value + "]");
+            update(connection, key, value);
+            return "update";
+        }
+        Logger.debug("[KeyValueStore] Insert >> " + key + ": [" + value + "]");
+        insert(connection, key, value);
+        return "insert";
     }
 
     private boolean exists(Connection connection, K key) {
@@ -93,29 +103,25 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         return false;
     }
 
-    private void insert(Connection connection, K key, String value) {
+    private void insert(Connection connection, K key, String value) throws SQLException {
         final String sql = "INSERT INTO " + tableName + " (key,value) VALUES(?,?)";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, key.getName());
             ps.setString(2, value);
             ps.executeUpdate();
-        } catch (Exception ex) {
-            handleWriteError("insert", ex);
         }
     }
 
-    private void update(Connection connection, K key, String value) {
+    private void update(Connection connection, K key, String value) throws SQLException {
         final String sql = "UPDATE " + tableName + " SET value=? WHERE key=?";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, value);
             ps.setString(2, key.getName());
             ps.executeUpdate();
-        } catch (Exception ex) {
-            handleWriteError("update", ex);
         }
     }
 
-    private void handleWriteError(String op, Exception ex) {
+    protected void handleWriteError(String op, Exception ex) {
         if (ex.getMessage() != null && ex.getMessage().contains("SQLITE_FULL")) {
             final File dbFile = new File(Constants.assetsPath + "/db/data.db");
             final File parentDir = dbFile.getParentFile();
@@ -140,43 +146,89 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
     protected abstract List<K> getKeysAllowedToHaveEmptyValues();
 
     public String get(K key, String defaultValue) {
-        final String sql = "SELECT value FROM " + tableName + " WHERE key=?";
-        boolean found = false;
-        String value = null;
+        String op = null;
+        Exception writeError = null;
+        String result = defaultValue;
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
                 DatabaseManager.ensureConnectionUsable(connection, "Database");
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    ps.setString(1, key.getName());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            found = true;
-                            value = rs.getString("value");
-                        }
+                final ReadResult read = readValueLocked(connection, key);
+                if (read.found) {
+                    if (isDisallowedEmpty(key, read.value)) {
+                        op = "update";
+                        writeError = tryWrite(() -> update(connection, key, defaultValue));
+                        result = defaultValue;
+                    } else {
+                        result = read.value != null ? read.value : defaultValue;
                     }
+                } else {
+                    op = "insert";
+                    writeError = tryWrite(() -> insert(connection, key, defaultValue));
+                    result = defaultValue;
                 }
-
-                if (found) {
-                    // If the retrieved value is empty, and the key is not allowed to have an empty value,
-                    // update the stored value to the default since empty strings are not permitted.
-                    if (value != null && value.isEmpty() && !getKeysAllowedToHaveEmptyValues().contains(key)) {
-                        update(connection, key, defaultValue);
-                        return defaultValue;
-                    }
-
-                    // Return the existing value or default if value is null
-                    return value != null ? value : defaultValue;
-                }
-
-                // not found → insert default
-                insert(connection, key, defaultValue);
             }
         } catch (Exception ex) {
             Logger.error("Read error from " + tableName, ex, getClass().getName() + ".get()");
         }
+        if (writeError != null) {
+            handleWriteError(op, writeError);
+        }
+        return result;
+    }
 
+    protected String getLocked(Connection connection, K key, String defaultValue) throws SQLException {
+        final ReadResult read = readValueLocked(connection, key);
+        if (read.found) {
+            if (isDisallowedEmpty(key, read.value)) {
+                update(connection, key, defaultValue);
+                return defaultValue;
+            }
+            return read.value != null ? read.value : defaultValue;
+        }
+        insert(connection, key, defaultValue);
         return defaultValue;
+    }
+
+    private ReadResult readValueLocked(Connection connection, K key) throws SQLException {
+        final String sql = "SELECT value FROM " + tableName + " WHERE key=?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, key.getName());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new ReadResult(true, rs.getString("value"));
+                }
+            }
+        }
+        return new ReadResult(false, null);
+    }
+
+    private boolean isDisallowedEmpty(K key, String value) {
+        return value != null && value.isEmpty() && !getKeysAllowedToHaveEmptyValues().contains(key);
+    }
+
+    @FunctionalInterface
+    private interface SqlWriteAction {
+        void run() throws SQLException;
+    }
+
+    private static Exception tryWrite(SqlWriteAction action) {
+        try {
+            action.run();
+            return null;
+        } catch (SQLException ex) {
+            return ex;
+        }
+    }
+
+    private static final class ReadResult {
+        final boolean found;
+        final String value;
+
+        ReadResult(boolean found, String value) {
+            this.found = found;
+            this.value = value;
+        }
     }
 
     public Map<K, String> getAllValues() {

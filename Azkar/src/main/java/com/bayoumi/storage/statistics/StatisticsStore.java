@@ -39,15 +39,20 @@ public class StatisticsStore extends KeyValueStore<StatisticsType> {
      * Increment the counter for a specific statistic
      */
     public void increment(StatisticsType key) {
+        String op = "increment";
+        Exception writeError = null;
         try {
             Connection connection = requireConnection();
             synchronized (connection) {
                 DatabaseManager.ensureConnectionUsable(connection, "Database");
-                int currentValue = getInt(key);
-                set(key, String.valueOf(currentValue + 1));
+                int currentValue = Integer.parseInt(getLocked(connection, key, key.getDefaultValue()));
+                op = upsertLocked(connection, key, String.valueOf(currentValue + 1));
             }
         } catch (Exception ex) {
-            Logger.error("Increment failed on " + TABLE_NAME, ex, getClass().getName() + ".increment()");
+            writeError = ex;
+        }
+        if (writeError != null) {
+            handleWriteError(op, writeError);
         }
     }
 

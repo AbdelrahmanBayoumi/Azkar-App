@@ -13,13 +13,17 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class KeyValueStoreResourceTest {
@@ -215,5 +219,66 @@ public class KeyValueStoreResourceTest {
         } catch (java.sql.SQLException expected) {
             // Expected
         }
+    }
+
+    @Test
+    public void keyValueStore_invokesHandleWriteErrorWithoutHoldingConnectionLock() throws Exception {
+        File dbFile = new File(tempFolder.getRoot(), "kv_lock_order.db");
+        rawConnection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+        AtomicBoolean failExecuteUpdate = new AtomicBoolean(false);
+        Connection failing = (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[]{Connection.class},
+                (proxy, method, args) -> {
+                    Object res = method.invoke(rawConnection, args);
+                    if ("prepareStatement".equals(method.getName()) && res instanceof PreparedStatement) {
+                        PreparedStatement ps = (PreparedStatement) res;
+                        return Proxy.newProxyInstance(
+                                PreparedStatement.class.getClassLoader(),
+                                new Class<?>[]{PreparedStatement.class},
+                                (pProxy, pMethod, pArgs) -> {
+                                    if ("executeUpdate".equals(pMethod.getName()) && failExecuteUpdate.get()) {
+                                        throw new SQLException("[SQLITE_FULL] database or disk is full");
+                                    }
+                                    return pMethod.invoke(ps, pArgs);
+                                }
+                        );
+                    }
+                    return res;
+                }
+        );
+
+        Field instanceField = DatabaseManager.class.getDeclaredField("databaseManager");
+        instanceField.setAccessible(true);
+        originalInstance = (DatabaseManager) instanceField.get(null);
+        originalConnection = originalInstance != null ? originalInstance.con : null;
+
+        Constructor<DatabaseManager> ctor = DatabaseManager.class.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        DatabaseManager fakeManager = ctor.newInstance();
+        fakeManager.con = failing;
+        instanceField.set(null, fakeManager);
+        swapped = true;
+
+        AtomicBoolean errorHandled = new AtomicBoolean(false);
+        AtomicBoolean heldLockDuringError = new AtomicBoolean(false);
+        TestKeyValueStore store = new TestKeyValueStore() {
+            @Override
+            protected void handleWriteError(String op, Exception ex) {
+                errorHandled.set(true);
+                heldLockDuringError.set(Thread.holdsLock(failing));
+            }
+        };
+
+        failExecuteUpdate.set(true);
+        store.set(TestKey.ALPHA, "value");
+        assertTrue("handleWriteError must run on set() failure", errorHandled.get());
+        assertFalse("handleWriteError must not hold connection monitor during set()", heldLockDuringError.get());
+
+        errorHandled.set(false);
+        heldLockDuringError.set(false);
+        assertEquals("defaultA", store.get(TestKey.ALPHA));
+        assertTrue("handleWriteError must run on get() default-insert failure", errorHandled.get());
+        assertFalse("handleWriteError must not hold connection monitor during get()", heldLockDuringError.get());
     }
 }
