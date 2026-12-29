@@ -2,6 +2,8 @@ package com.bayoumi.models.azkar;
 
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.repository.AbsoluteZekrRecord;
+import com.bayoumi.storage.repository.AbsoluteZekrRepository;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.gui.BuilderUI;
@@ -18,8 +20,6 @@ import javafx.event.Event;
 import javafx.scene.control.Alert;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,22 +46,24 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         return deleteAllInProgress;
     }
 
+    private static AbsoluteZekrRepository repository() {
+        return new AbsoluteZekrRepository(() -> DatabaseManager.getInstance().con);
+    }
+
     public static void deleteAllFromDatabase(Connection connection) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr;")) {
-            statement.executeUpdate();
-        }
+        new AbsoluteZekrRepository(() -> connection).deleteAll();
     }
 
     @FunctionalInterface
-    private interface SqlConnectionAction {
-        void execute(Connection connection) throws SQLException;
+    private interface SqlRepositoryAction {
+        void execute(AbsoluteZekrRepository repository) throws SQLException;
     }
 
     public static void deleteAll() {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
         runConfirmedDbMutation(
                 Utility.toUTF(bundle.getString("deleteAllAzkarWarning")),
-                AbsoluteZekr::deleteAllFromDatabase,
+                AbsoluteZekrRepository::deleteAll,
                 AbsoluteZekr.class.getName() + ".deleteAll()",
                 Utility.toUTF(bundle.getString("deleteAllAzkarError"))
         );
@@ -71,18 +73,13 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
         runConfirmedDbMutation(
                 Utility.toUTF(bundle.getString("retrieveDefaultAzkarWarning")),
-                connection -> {
-                    deleteAllFromDatabase(connection);
-                    try (PreparedStatement insertStatement = connection.prepareStatement("INSERT INTO absolute_zekr SELECT * FROM absolute_zekr_default;")) {
-                        insertStatement.execute();
-                    }
-                },
+                AbsoluteZekrRepository::restoreDefaults,
                 AbsoluteZekr.class.getName() + ".returnDefault()",
                 null
         );
     }
 
-    private static void runConfirmedDbMutation(String confirmMessage, SqlConnectionAction action,
+    private static void runConfirmedDbMutation(String confirmMessage, SqlRepositoryAction action,
                                                String logContext, String errorMessage) {
         if (deleteAllInProgress.get() || !BuilderUI.showConfirmAlert(true, confirmMessage)) {
             return;
@@ -90,10 +87,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
         deleteAllInProgress.set(true);
         new Thread(() -> {
             try {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    action.execute(connection);
-                }
+                action.execute(repository());
                 Platform.runLater(AbsoluteZekr::fetchData);
             } catch (Exception ex) {
                 Logger.error(null, ex, logContext);
@@ -113,14 +107,8 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
     public static boolean fetchData() {
         try {
             List<AbsoluteZekr> loaded = new ArrayList<>();
-            Connection connection = DatabaseManager.getInstance().con;
-            synchronized (connection) {
-                try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM absolute_zekr");
-                     ResultSet res = statement.executeQuery()) {
-                    while (res.next()) {
-                        loaded.add(new AbsoluteZekr(res.getInt(1), res.getString(2)));
-                    }
-                }
+            for (AbsoluteZekrRecord record : repository().findAll()) {
+                loaded.add(new AbsoluteZekr(record.getId(), record.getText()));
             }
             absoluteZekrObservableList.setAll(loaded);
             return true;
@@ -135,14 +123,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             String newValue = BuilderUI.showEditTextField(Utility.toUTF(bundle.getString("zekr")), this.text);
             if (!newValue.isEmpty()) {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    try (PreparedStatement statement = connection.prepareStatement("UPDATE absolute_zekr set text = ? WHERE id = ?")) {
-                        statement.setString(1, newValue);
-                        statement.setInt(2, this.id);
-                        statement.executeUpdate();
-                    }
-                }
+                repository().updateText(this.id, newValue);
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -155,13 +136,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
             final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
             if (BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString("delete")) + " " +
                     Utility.toUTF(bundle.getString("zekr")) + " " + Utility.toUTF(bundle.getString("questionMark")))) {
-                Connection connection = DatabaseManager.getInstance().con;
-                synchronized (connection) {
-                    try (PreparedStatement statement = connection.prepareStatement("DELETE FROM absolute_zekr WHERE id = ?")) {
-                        statement.setInt(1, this.id);
-                        statement.executeUpdate();
-                    }
-                }
+                repository().deleteById(this.id);
                 AbsoluteZekr.fetchData();
             }
         } catch (SQLException ex) {
@@ -171,13 +146,7 @@ public class AbsoluteZekr extends RecursiveTreeObject<AbsoluteZekr> {
 
     public void insert() {
         try {
-            Connection connection = DatabaseManager.getInstance().con;
-            synchronized (connection) {
-                try (PreparedStatement statement = connection.prepareStatement("INSERT INTO absolute_zekr (TEXT) VALUES(?)")) {
-                    statement.setString(1, this.text);
-                    statement.execute();
-                }
-            }
+            repository().insert(this.text);
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".insert(text: " + this.text + ")");
         }
