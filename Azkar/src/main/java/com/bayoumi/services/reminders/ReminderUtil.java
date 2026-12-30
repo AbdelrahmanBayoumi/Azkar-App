@@ -75,6 +75,18 @@ public class ReminderUtil {
     private synchronized List<Reminder> collectDueReminders(long nowEpoch) {
         final List<Reminder> due = new ArrayList<>();
         final Long previousEpoch = lastCheckEpochSecond;
+        final long expiryCutoff = nowEpoch - graceSeconds;
+        firedOccurrenceKeys.removeIf(key -> {
+            int sep = key.lastIndexOf('@');
+            if (sep < 0) {
+                return true;
+            }
+            try {
+                return Long.parseLong(key.substring(sep + 1)) < expiryCutoff;
+            } catch (NumberFormatException ex) {
+                return true;
+            }
+        });
 
         for (Reminder reminder : reminderList) {
             if (reminder == null || reminder.getDate() == null || reminder.getCallback() == null) {
@@ -107,6 +119,17 @@ public class ReminderUtil {
             return nowEpoch == scheduledEpoch;
         }
         return scheduledEpoch > previousEpoch;
+    }
+
+    /**
+     * Replaces the scheduled reminders while preserving clock history and deduplication state
+     * across settings reloads so reminders inside the grace window are neither missed nor duplicated.
+     */
+    public synchronized void replaceReminders(List<Reminder> reminders) {
+        reminderList.clear();
+        if (reminders != null) {
+            reminderList.addAll(reminders);
+        }
     }
 
     public synchronized void clear() {

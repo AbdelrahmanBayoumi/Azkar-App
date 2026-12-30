@@ -328,16 +328,16 @@ public class HomeController implements Initializable {
     }
 
     private void initReminders() {
-        ReminderUtil.getInstance().clear();
+        final List<Reminder> reminders = new ArrayList<>();
 
         if (!settings.getPrayerTimeSettings().isPrayersReminderStopped()) {
-            ReminderUtil.getInstance().addAll(getPrayersReminders());
+            reminders.addAll(getPrayersReminders());
         }
 
         if (settings.getAzkarSettings().getMorningAzkarOffset() != 0) {
             Date morningAzkarDate = ((Date) prayerTimesToday.fajr.clone());
             morningAzkarDate.setTime(prayerTimesToday.fajr.getTime() + (settings.getAzkarSettings().getMorningAzkarOffset() * 60000L));
-            ReminderUtil.getInstance().add(new Reminder("azkar:morning", morningAzkarDate, () -> Platform.runLater(() ->
+            reminders.add(new Reminder("azkar:morning", morningAzkarDate, () -> Platform.runLater(() ->
             {
                 StatisticsService.getInstance().increment(StatisticsType.MORNING_AZKAR_NOTIFICATION_SHOWN);
                 Notification.create(new NotificationContent("أذكار الصباح",
@@ -354,7 +354,7 @@ public class HomeController implements Initializable {
         if (settings.getAzkarSettings().getNightAzkarOffset() != 0) {
             Date nightAzkarDate = ((Date) prayerTimesToday.asr.clone());
             nightAzkarDate.setTime(prayerTimesToday.asr.getTime() + (settings.getAzkarSettings().getNightAzkarOffset() * 60000L));
-            ReminderUtil.getInstance().add(new Reminder("azkar:night", nightAzkarDate, () -> Platform.runLater(() -> {
+            reminders.add(new Reminder("azkar:night", nightAzkarDate, () -> Platform.runLater(() -> {
                 StatisticsService.getInstance().increment(StatisticsType.NIGHT_AZKAR_NOTIFICATION_SHOWN);
                 Notification.create(new NotificationContent("أذكار المساء",
                                 new Image("/com/bayoumi/images/night_50px.png")),
@@ -367,6 +367,7 @@ public class HomeController implements Initializable {
                         new NotificationAudio(settings.getAzkarSettings().getAudioName(), settings.getAzkarSettings().getVolume()));
             })));
         }
+        ReminderUtil.getInstance().replaceReminders(reminders);
     }
 
     private List<Reminder> getPrayersReminders() {

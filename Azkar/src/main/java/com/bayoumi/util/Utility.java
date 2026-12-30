@@ -11,13 +11,13 @@ import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Helper methods
  */
 public class Utility {
-    private static final AtomicBoolean SHUTTING_DOWN = new AtomicBoolean(false);
+    private static final Object SHUTDOWN_LOCK = new Object();
+    private static boolean shutdownCompleted = false;
 
     public static void printAllRunningThreads() {
         Set<Thread> threadSet = Thread.getAllStackTraces().keySet();
@@ -37,17 +37,20 @@ public class Utility {
      * Idempotent ordered shutdown for application-owned executors, database connections, and logs.
      */
     public static void shutdownResources() {
-        if (!SHUTTING_DOWN.compareAndSet(false, true)) {
-            return;
+        synchronized (SHUTDOWN_LOCK) {
+            if (shutdownCompleted) {
+                return;
+            }
+            AppExecutors.shutdown();
+            StatisticsService.shutdownIfInitialized();
+            DatabaseManager.closeIfInitialized();
+            LocationsDBManager.closeIfInitialized();
+            long exitTime = System.currentTimeMillis();
+            long usedMs = Launcher.startTime != null ? (exitTime - Launcher.startTime) : 0L;
+            Logger.infoSync("App closed - Used for " + usedMs + " ms\n");
+            Logger.shutdown();
+            shutdownCompleted = true;
         }
-        AppExecutors.shutdown();
-        StatisticsService.shutdownIfInitialized();
-        DatabaseManager.closeIfInitialized();
-        LocationsDBManager.closeIfInitialized();
-        long exitTime = System.currentTimeMillis();
-        long usedMs = Launcher.startTime != null ? (exitTime - Launcher.startTime) : 0L;
-        Logger.infoSync("App closed - Used for " + usedMs + " ms\n");
-        Logger.shutdown();
     }
 
     /**

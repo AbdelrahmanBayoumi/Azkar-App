@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 public class ServerService {
 
     public static void init() {
-        new Thread(() -> {
+        Thread initThread = new Thread(() -> {
             try {
                 Logger.debug("[ServerService] Starting...");
                 final Properties config = FileUtils.getConfig();
@@ -39,7 +39,9 @@ public class ServerService {
             } catch (Exception e) {
                 Logger.error("Exception during server init", e, ServerService.class.getName() + ".init()");
             }
-        }, "ServerService-Init-Thread").start();
+        }, "ServerService-Init-Thread");
+        initThread.setDaemon(true);
+        initThread.start();
     }
 
     static boolean isTransientHttpStatus(int status) {

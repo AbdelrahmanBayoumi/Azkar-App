@@ -59,7 +59,7 @@ public class Launcher extends Application {
     @Override
     public void stop() {
         Logger.debug("stop()...");
-        Utility.shutdownResources();
+        Utility.exitProgramAction();
     }
 
     @Override
@@ -188,10 +188,16 @@ public class Launcher extends Application {
 
     public void start(Stage primaryStage) throws Exception {
         // Load Homepage FXML/Scene on the JavaFX Application Thread (required by JavaFX 8 lifecycle).
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
-        scene = new Scene(loader.load());
-        scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
-        homeController = loader.getController();
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
+            scene = new Scene(loader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            homeController = loader.getController();
+        } catch (Exception ex) {
+            Logger.error(ex.getLocalizedMessage(), ex, getClass().getName() + ".start() => load Home.fxml");
+            workFine.setValue(false);
+            return;
+        }
 
         handleLocationDBError();
         // initialize tray icon

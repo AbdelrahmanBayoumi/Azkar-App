@@ -31,7 +31,7 @@ public class Logger {
 
     private static final Object FILE_LOCK = new Object();
     private static FileHandler fileHandler;
-    private static ExecutorService logExecutor = createExecutor();
+    private static volatile ExecutorService logExecutor = createExecutor();
 
     private Logger() {
     }
@@ -46,7 +46,13 @@ public class Logger {
                     t.setDaemon(true);
                     return t;
                 },
-                (rejected, executor) -> System.err.println(now() + " => WARNING: Log queue full; dropped log task.")
+                (rejected, executor) -> {
+                    if (executor.isShutdown()) {
+                        rejected.run();
+                    } else {
+                        System.err.println(now() + " => WARNING: Log queue full; dropped log task.");
+                    }
+                }
         );
     }
 

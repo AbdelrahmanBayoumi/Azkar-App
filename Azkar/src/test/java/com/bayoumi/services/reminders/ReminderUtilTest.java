@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -71,6 +72,27 @@ public class ReminderUtilTest {
         util.validate(BASE);
 
         assertEquals(0, count.get());
+    }
+
+    @Test
+    public void replaceRemindersPreservesClockHistoryAndDeduplication() {
+        ReminderUtil util = createScheduler(Duration.ofMinutes(2));
+        AtomicInteger count = new AtomicInteger();
+        Instant dhuhr = BASE.plusSeconds(10);
+        util.add(new Reminder("prayer:dhuhr", Date.from(dhuhr), count::incrementAndGet));
+
+        util.validate(BASE);
+        // Simulate settings reload before a delayed tick.
+        util.replaceReminders(Collections.singletonList(
+                new Reminder("prayer:dhuhr", Date.from(dhuhr), count::incrementAndGet)));
+        util.validate(dhuhr.plusSeconds(5));
+        assertEquals(1, count.get());
+
+        // Reloading again in the same second must not duplicate the fired reminder.
+        util.replaceReminders(Collections.singletonList(
+                new Reminder("prayer:dhuhr", Date.from(dhuhr), count::incrementAndGet)));
+        util.validate(dhuhr.plusSeconds(5));
+        assertEquals(1, count.get());
     }
 
     @Test

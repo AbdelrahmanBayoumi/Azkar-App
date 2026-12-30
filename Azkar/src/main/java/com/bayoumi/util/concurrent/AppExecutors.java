@@ -3,6 +3,7 @@ package com.bayoumi.util.concurrent;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,28 +16,50 @@ public final class AppExecutors {
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 2L;
 
     private static ExecutorService ioExecutor;
-    private static ScheduledExecutorService scheduler;
+    private static ScheduledThreadPoolExecutor scheduler;
+    private static boolean shuttingDown = false;
 
     private AppExecutors() {
     }
 
+    public static synchronized boolean isShuttingDown() {
+        return shuttingDown;
+    }
+
     public static synchronized ExecutorService io() {
-        if (ioExecutor == null || ioExecutor.isShutdown()) {
+        if (ioExecutor == null && !shuttingDown) {
             ioExecutor = Executors.newFixedThreadPool(IO_POOL_SIZE, daemonThreadFactory("Azkar-IO-"));
         }
         return ioExecutor;
     }
 
     public static synchronized ScheduledExecutorService scheduler() {
-        if (scheduler == null || scheduler.isShutdown()) {
-            scheduler = Executors.newSingleThreadScheduledExecutor(daemonThreadFactory("Azkar-Scheduler-"));
+        if (scheduler == null && !shuttingDown) {
+            ScheduledThreadPoolExecutor executor =
+                    new ScheduledThreadPoolExecutor(1, daemonThreadFactory("Azkar-Scheduler-"));
+            executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+            executor.setRemoveOnCancelPolicy(true);
+            scheduler = executor;
         }
         return scheduler;
     }
 
-    public static synchronized void shutdown() {
-        shutdownExecutor(scheduler);
-        shutdownExecutor(ioExecutor);
+    public static void shutdown() {
+        final ScheduledThreadPoolExecutor schedulerToStop;
+        final ExecutorService ioToStop;
+        synchronized (AppExecutors.class) {
+            shuttingDown = true;
+            schedulerToStop = scheduler;
+            ioToStop = ioExecutor;
+        }
+        shutdownExecutor(schedulerToStop);
+        shutdownExecutor(ioToStop);
+    }
+
+    static synchronized void resetForTests() {
+        shuttingDown = false;
+        scheduler = null;
+        ioExecutor = null;
     }
 
     private static void shutdownExecutor(ExecutorService executor) {
