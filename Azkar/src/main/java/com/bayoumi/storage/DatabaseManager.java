@@ -43,6 +43,24 @@ public class DatabaseManager {
         return databaseManager;
     }
 
+    public static synchronized void closeIfInitialized() {
+        if (databaseManager == null || databaseManager.con == null) {
+            return;
+        }
+        Connection connection = databaseManager.con;
+        synchronized (connection) {
+            try {
+                if (!connection.isClosed()) {
+                    connection.close();
+                }
+            } catch (SQLException ex) {
+                Logger.error("Failed to close database connection", ex, DatabaseManager.class.getName() + ".closeIfInitialized()");
+            } finally {
+                databaseManager.con = null;
+            }
+        }
+    }
+
     public boolean init() {
         try {
             Flyway.configure()

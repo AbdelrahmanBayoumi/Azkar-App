@@ -1,17 +1,23 @@
 package com.bayoumi.util;
 
 import com.bayoumi.Launcher;
+import com.bayoumi.services.statistics.StatisticsService;
+import com.bayoumi.storage.DatabaseManager;
+import com.bayoumi.storage.LocationsDBManager;
+import com.bayoumi.util.concurrent.AppExecutors;
 
 import java.awt.*;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Helper methods
  */
 public class Utility {
+    private static final AtomicBoolean SHUTTING_DOWN = new AtomicBoolean(false);
 
     public static void printAllRunningThreads() {
         Set<Thread> threadSet = Thread.getAllStackTraces().keySet();
@@ -28,16 +34,27 @@ public class Utility {
     }
 
     /**
+     * Idempotent ordered shutdown for application-owned executors, database connections, and logs.
+     */
+    public static void shutdownResources() {
+        if (!SHUTTING_DOWN.compareAndSet(false, true)) {
+            return;
+        }
+        AppExecutors.shutdown();
+        StatisticsService.shutdownIfInitialized();
+        DatabaseManager.closeIfInitialized();
+        LocationsDBManager.closeIfInitialized();
+        long exitTime = System.currentTimeMillis();
+        long usedMs = Launcher.startTime != null ? (exitTime - Launcher.startTime) : 0L;
+        Logger.infoSync("App closed - Used for " + usedMs + " ms\n");
+        Logger.shutdown();
+    }
+
+    /**
      * this method is used in exiting the program
      */
     public static void exitProgramAction() {
-//        printAllRunningThreads();
-
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            Long exitTime = System.currentTimeMillis();
-            Logger.info("App closed - Used for "
-                    + (exitTime - Launcher.startTime) + " ms\n");
-        }));
+        shutdownResources();
         System.exit(0);
     }
 

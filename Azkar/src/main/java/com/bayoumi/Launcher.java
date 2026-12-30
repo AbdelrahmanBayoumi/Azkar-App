@@ -59,12 +59,13 @@ public class Launcher extends Application {
     @Override
     public void stop() {
         Logger.debug("stop()...");
-        Utility.exitProgramAction();
+        Utility.shutdownResources();
     }
 
     @Override
     public void init() {
         startTime = System.currentTimeMillis();
+        Runtime.getRuntime().addShutdownHook(new Thread(Utility::shutdownResources, "Azkar-ShutdownHook"));
         // if anything in loading goes wrong => terminate the program
         workFine.addListener((observable, oldValue, newValue) -> {
             if (!newValue) {
@@ -114,12 +115,6 @@ public class Launcher extends Application {
             }
             incrementPreloader();
 
-            // --- load Homepage FXML ---
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
-            scene = new Scene(loader.load());
-            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
-            homeController = loader.getController();
-            incrementPreloader();
             // --- initialize Sentry for error tracking ---
             try {
                 SentryUtil.init();
@@ -192,6 +187,12 @@ public class Launcher extends Application {
     }
 
     public void start(Stage primaryStage) throws Exception {
+        // Load Homepage FXML/Scene on the JavaFX Application Thread (required by JavaFX 8 lifecycle).
+        FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
+        scene = new Scene(loader.load());
+        scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+        homeController = loader.getController();
+
         handleLocationDBError();
         // initialize tray icon
         TrayUtil.init(primaryStage);
