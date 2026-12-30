@@ -96,6 +96,28 @@ public class ReminderUtilTest {
     }
 
     @Test
+    public void firesUnfiredReminderAfterBackwardClockStepWithoutDuplicatingFiredOnes() {
+        ReminderUtil util = createScheduler(Duration.ofMinutes(2));
+        AtomicInteger fired = new AtomicInteger();
+        AtomicInteger pending = new AtomicInteger();
+        Instant first = BASE;
+        Instant second = BASE.plusSeconds(180);
+        util.add(new Reminder("first", Date.from(first), fired::incrementAndGet));
+        util.add(new Reminder("second", Date.from(second), pending::incrementAndGet));
+
+        util.validate(first);
+        assertEquals(1, fired.get());
+
+        // Jump clock ahead past second (beyond grace) then correct backward before second.
+        util.validate(BASE.plusSeconds(300));
+        util.validate(BASE.plusSeconds(10));
+        util.validate(second);
+
+        assertEquals(1, fired.get());
+        assertEquals(1, pending.get());
+    }
+
+    @Test
     public void isolatesCallbackExceptionsSoSubsequentRemindersStillFire() {
         ReminderUtil util = createScheduler(Duration.ofMinutes(2));
         AtomicInteger secondCount = new AtomicInteger();

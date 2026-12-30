@@ -43,6 +43,9 @@ public class EditablePeriodTimerTaskTest {
 
         assertTrue("Task should keep running even after throwing", latch.await(2, TimeUnit.SECONDS));
         task.stopTask();
+        // Drain any in-flight execution before sampling calls.
+        scheduler.submit(() -> {
+        }).get(1, TimeUnit.SECONDS);
 
         int countAfterStop = calls.get();
         Thread.sleep(100L);

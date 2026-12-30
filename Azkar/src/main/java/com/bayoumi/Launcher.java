@@ -138,7 +138,7 @@ public class Launcher extends Application {
      * the ProgressBar by 10%
      */
     private void incrementPreloader() {
-        preloaderProgress += 0.1;
+        preloaderProgress = Math.min(1.0, preloaderProgress + (1.0 / 9.0));
         LauncherImpl.notifyPreloader(this, new Preloader.ProgressNotification(preloaderProgress));
     }
 

@@ -36,7 +36,7 @@ public class EditablePeriodTimerTask implements Runnable {
         }
         Logger.debug(String.format("Period set to: %d s", p / 1000));
         stopTask();
-        scheduledFuture = scheduler.scheduleAtFixedRate(this, p, p, TimeUnit.MILLISECONDS);
+        scheduledFuture = scheduler.scheduleWithFixedDelay(this, p, p, TimeUnit.MILLISECONDS);
     }
 
     public synchronized void stopTask() {

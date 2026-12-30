@@ -26,6 +26,22 @@ public final class AppExecutors {
         return shuttingDown;
     }
 
+    public static synchronized boolean submitIo(Runnable task) {
+        if (shuttingDown) {
+            return false;
+        }
+        io().submit(task);
+        return true;
+    }
+
+    public static synchronized boolean schedule(Runnable task, long delay, TimeUnit unit) {
+        if (shuttingDown) {
+            return false;
+        }
+        scheduler().schedule(task, delay, unit);
+        return true;
+    }
+
     public static synchronized ExecutorService io() {
         if (ioExecutor == null && !shuttingDown) {
             ioExecutor = Executors.newFixedThreadPool(IO_POOL_SIZE, daemonThreadFactory("Azkar-IO-"));

@@ -2,6 +2,7 @@ package com.bayoumi.util;
 
 import io.sentry.Sentry;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,7 +68,9 @@ public class Logger {
             if (logExecutor == null || logExecutor.isShutdown()) {
                 logExecutor = createExecutor();
             }
-            String pattern = logDir.resolve("debug.%g.log").toAbsolutePath().toString();
+            // Escape '%' so JUL FileHandler does not interpret directory characters as placeholders.
+            String escapedDir = logDir.toAbsolutePath().toString().replace("%", "%%");
+            String pattern = escapedDir + File.separator + "debug.%g.log";
             FileHandler handler = new FileHandler(pattern, MAX_LOG_BYTES, MAX_LOG_FILES, true);
             handler.setEncoding("UTF-8");
             handler.setFormatter(new Formatter() {

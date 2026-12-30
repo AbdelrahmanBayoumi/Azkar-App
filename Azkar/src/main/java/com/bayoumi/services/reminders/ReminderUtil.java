@@ -102,9 +102,9 @@ public class ReminderUtil {
             }
         }
 
-        if (lastCheckEpochSecond == null || nowEpoch > lastCheckEpochSecond) {
-            lastCheckEpochSecond = nowEpoch;
-        }
+        // Reset on backward wall-clock steps so unfired reminders still fire on schedule;
+        // firedOccurrenceKeys prevents replaying reminders that already fired.
+        lastCheckEpochSecond = nowEpoch;
         return due;
     }
 

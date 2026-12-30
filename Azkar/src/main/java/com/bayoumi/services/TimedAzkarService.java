@@ -183,21 +183,16 @@ public class TimedAzkarService {
     }
 
     private static void scheduleUpdateCheck() {
-        AppExecutors.scheduler().schedule(() -> {
-            if (AppExecutors.isShuttingDown()) {
-                return;
-            }
-            AppExecutors.io().submit(() -> {
-                try {
-                    checkForUpdateSilent();
-                } catch (Exception e) {
-                    if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
-                        Logger.warn("Network error during update check", e);
-                    } else {
-                        Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
-                    }
+        AppExecutors.schedule(() -> AppExecutors.submitIo(() -> {
+            try {
+                checkForUpdateSilent();
+            } catch (Exception e) {
+                if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
+                    Logger.warn("Network error during update check", e);
+                } else {
+                    Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
                 }
-            });
-        }, 15, java.util.concurrent.TimeUnit.MINUTES);
+            }
+        }), 15, java.util.concurrent.TimeUnit.MINUTES);
     }
 }

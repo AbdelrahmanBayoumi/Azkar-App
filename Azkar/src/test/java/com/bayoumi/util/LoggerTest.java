@@ -30,4 +30,17 @@ public class LoggerTest {
         assertTrue(content.contains("first-message"));
         assertTrue(content.contains("WARNING: second-message"));
     }
+
+    @Test
+    public void handlesPercentCharactersInLogDirectoryPath() throws Exception {
+        Path logDir = tempFolder.newFolder("dir%temp").toPath();
+        Logger.init(logDir);
+        Logger.info("percent-path-ok");
+        Logger.shutdown();
+
+        Path logFile = logDir.resolve("debug.0.log");
+        assertTrue("Expected JUL log file inside % directory", Files.exists(logFile));
+        String content = new String(Files.readAllBytes(logFile), StandardCharsets.UTF_8);
+        assertTrue(content.contains("percent-path-ok"));
+    }
 }

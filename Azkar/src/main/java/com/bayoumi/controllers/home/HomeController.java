@@ -238,7 +238,7 @@ public class HomeController implements Initializable {
         if (!timedAzkarRecoveryInProgress.compareAndSet(false, true)) {
             return;
         }
-        AppExecutors.io().submit(() -> {
+        final boolean submitted = AppExecutors.submitIo(() -> {
             try {
                 final boolean recovered = TimedAzkarService.downloadLatestReleaseFiles();
                 if (!recovered) {
@@ -257,6 +257,9 @@ public class HomeController implements Initializable {
                 timedAzkarRecoveryInProgress.set(false);
             }
         });
+        if (!submitted) {
+            timedAzkarRecoveryInProgress.set(false);
+        }
     }
 
     private void openTimedAzkarStage(List<TimedZekrDTO> timedZekrDTOList, String type) {
