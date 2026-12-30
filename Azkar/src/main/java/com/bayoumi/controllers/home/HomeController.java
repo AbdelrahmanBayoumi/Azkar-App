@@ -19,6 +19,7 @@ import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.storage.statistics.StatisticsType;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
 import com.bayoumi.util.gui.PopOverUtil;
@@ -237,7 +238,7 @@ public class HomeController implements Initializable {
         if (!timedAzkarRecoveryInProgress.compareAndSet(false, true)) {
             return;
         }
-        Thread recoveryThread = new Thread(() -> {
+        AppExecutors.io().submit(() -> {
             try {
                 final boolean recovered = TimedAzkarService.downloadLatestReleaseFiles();
                 if (!recovered) {
@@ -255,9 +256,7 @@ public class HomeController implements Initializable {
             } finally {
                 timedAzkarRecoveryInProgress.set(false);
             }
-        }, "TimedAzkar-Recovery");
-        recoveryThread.setDaemon(true);
-        recoveryThread.start();
+        });
     }
 
     private void openTimedAzkarStage(List<TimedZekrDTO> timedZekrDTOList, String type) {

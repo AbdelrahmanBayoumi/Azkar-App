@@ -7,6 +7,7 @@ import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.VersionComparator;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.file.AppPathManager;
 import com.bayoumi.util.file.FileUtils;
 import com.bayoumi.util.web.NetworkErrorClassifier;
@@ -182,22 +183,16 @@ public class TimedAzkarService {
     }
 
     private static void scheduleUpdateCheck() {
-        new java.util.Timer().schedule(
-                new java.util.TimerTask() {
-                    @Override
-                    public void run() {
-                        try {
-                            checkForUpdateSilent();
-                        } catch (Exception e) {
-                            if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
-                                Logger.warn("Network error during update check", e);
-                            } else {
-                                Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
-                            }
-                        }
-                    }
-                },
-                1000 * 60 * 15 // 15 minutes
-        );
+        AppExecutors.scheduler().schedule(() -> AppExecutors.io().submit(() -> {
+            try {
+                checkForUpdateSilent();
+            } catch (Exception e) {
+                if (NetworkErrorClassifier.isExpectedNetworkError(e)) {
+                    Logger.warn("Network error during update check", e);
+                } else {
+                    Logger.error("Exception during update check", e, TimedAzkarService.class.getName() + ".scheduleUpdateCheck()");
+                }
+            }
+        }), 15, java.util.concurrent.TimeUnit.MINUTES);
     }
 }
