@@ -1,59 +1,58 @@
 package com.bayoumi.services;
 
 import com.bayoumi.util.Logger;
+import com.bayoumi.util.concurrent.AppExecutors;
 
 import java.util.Objects;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * {@link TimerTask} with modifiable execution period.
- *
- * @author Bayoumi
+ * Repeatable task with a modifiable execution period backed by a {@link ScheduledExecutorService}.
  */
-public class EditablePeriodTimerTask extends TimerTask {
+public class EditablePeriodTimerTask implements Runnable {
 
     private final Runnable task;
     private final Supplier<Long> period;
-    private Timer timer;
+    private final ScheduledExecutorService scheduler;
+    private ScheduledFuture<?> scheduledFuture;
 
-    /**
-     * Constructor with task and supplier for period
-     *
-     * @param task   the task to execute in {@link TimerTask#run()}
-     * @param period a provider for the period between task executions
-     */
     public EditablePeriodTimerTask(Runnable task, Supplier<Long> period) {
-        super();
-        Objects.requireNonNull(task);
-        Objects.requireNonNull(period);
-        this.task = task;
-        this.period = period;
-        timer = new Timer();
+        this(task, period, AppExecutors.scheduler());
     }
 
-    public final void updateTimer() {
-        Long p = period.get();
-        Objects.requireNonNull(p);
+    public EditablePeriodTimerTask(Runnable task, Supplier<Long> period, ScheduledExecutorService scheduler) {
+        this.task = Objects.requireNonNull(task, "task must not be null");
+        this.period = Objects.requireNonNull(period, "period must not be null");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler must not be null");
+    }
+
+    public final synchronized void updateTimer() {
+        Long p = Objects.requireNonNull(period.get(), "period value must not be null");
+        if (p <= 0L) {
+            throw new IllegalArgumentException("period must be positive: " + p);
+        }
         Logger.debug(String.format("Period set to: %d s", p / 1000));
         stopTask();
-        timer = new Timer();
-        timer.schedule(new EditablePeriodTimerTask(task, period), p, p);
+        scheduledFuture = scheduler.scheduleAtFixedRate(this, p, p, TimeUnit.MILLISECONDS);
     }
 
-    public void stopTask() {
-        if (timer != null) {
-            timer.cancel();
-            timer.purge();
+    public synchronized void stopTask() {
+        if (scheduledFuture != null) {
+            scheduledFuture.cancel(false);
+            scheduledFuture = null;
         }
-        timer = null;
     }
 
     @Override
     public void run() {
-        task.run();
+        try {
+            task.run();
+        } catch (Throwable ex) {
+            Logger.error("Periodic task failed", ex, getClass().getName() + ".run()");
+        }
         Logger.debug("run():- " + Thread.currentThread().getName());
     }
-
 }
