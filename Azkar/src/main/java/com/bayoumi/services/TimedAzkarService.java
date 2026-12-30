@@ -1,6 +1,5 @@
 package com.bayoumi.services;
 
-import com.bayoumi.controllers.dialog.DownloadResourcesController;
 import com.bayoumi.models.azkar.TimedZekrDTO;
 import com.bayoumi.models.settings.Language;
 import com.bayoumi.storage.preferences.Preferences;
@@ -10,9 +9,6 @@ import com.bayoumi.util.Logger;
 import com.bayoumi.util.VersionComparator;
 import com.bayoumi.util.file.AppPathManager;
 import com.bayoumi.util.file.FileUtils;
-import com.bayoumi.util.gui.load.Loader;
-import com.bayoumi.util.gui.load.LoaderComponent;
-import com.bayoumi.util.gui.load.Locations;
 import com.bayoumi.util.web.NetworkErrorClassifier;
 import com.bayoumi.util.web.WebUtilities;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,6 +28,7 @@ public class TimedAzkarService {
 
     private static final String FOLDER_NAME = "azkar";
     private static final String USER_AND_REPO = "Seen-Arabic/Morning-And-Evening-Adhkar-DB";
+    private static final Object DOWNLOAD_LOCK = new Object();
 
     /**
      * Initialize the TimedAzkarService by copying the files to the assets path and checking for updates
@@ -61,23 +58,20 @@ public class TimedAzkarService {
         return filterTimedAzkarByType(timedZekrDTOS, type);
     }
 
-    public static void downloadLatestReleaseFiles() throws Exception {
+    /**
+     * Download and atomically replace timed azkar files using the staged temp-file path.
+     *
+     * @return true if files were downloaded and version was updated, false if latest version was unavailable
+     */
+    public static boolean downloadLatestReleaseFiles() throws Exception {
         final String latestVersion = WebUtilities.getLatestVersion("https://api.github.com/repos/" + USER_AND_REPO + "/releases");
         if (latestVersion == null) {
             Logger.debug("[TimedAzkarService] Skipping download: latestVersion is unavailable.");
-            return;
+            return false;
         }
-        deleteFilesIfExists();
-        final LoaderComponent popUp = Loader.getInstance().getPopUp(Locations.DownloadResources);
-        for (Language language : Language.values()) {
-            ((DownloadResourcesController) popUp.getController())
-                    .setData("https://github.com/" + USER_AND_REPO + "/releases/download/" + latestVersion + "/" + language.getLocale() + ".json",
-                            Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json",
-                            "timedAzkarErrorInDownload",
-                            popUp.getStage(), null);
-            popUp.showAndWait();
-        }
+        downloadLatestReleaseFilesSilent(latestVersion);
         Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
+        return true;
     }
 
     private static TimedZekrDTO[] readTimedAzkarFromFile(String local) throws IOException {
@@ -107,6 +101,7 @@ public class TimedAzkarService {
         if (!exists) {
             Logger.debug("[TimedAzkarService] Files not found, downloading latest release files.");
             downloadLatestReleaseFilesSilent(latestVersion);
+            Preferences.getInstance().set(PreferencesType.TIMED_AZKAR_DATA_VERSION, latestVersion);
         } else if (VersionComparator.isNewerVersion(latestVersion, storedVersion)) {
             Logger.debug("[TimedAzkarService] New version available: " + latestVersion);
             downloadLatestReleaseFilesSilent(latestVersion);
@@ -135,57 +130,46 @@ public class TimedAzkarService {
         return true;
     }
 
-    private static void deleteFilesIfExists() {
-        for (Language language : Language.values()) {
-            Path path = Paths.get(Constants.assetsPath + "/" + FOLDER_NAME + "/" + language.getLocale() + ".json");
-            if (Files.exists(path)) {
-                try {
-                    Files.delete(path);
-                } catch (IOException e) {
-                    Logger.error(e.getLocalizedMessage(), e, TimedAzkarService.class.getName() + ".deleteFilesIfExists()");
-                }
-            }
-        }
-    }
-
     interface FileFetchAction {
         void download(String url, Path target) throws Exception;
     }
 
     static void downloadAndReplaceFilesAtomically(String version, Path targetDir, FileFetchAction fetcher) throws Exception {
-        Files.createDirectories(targetDir);
-        final Map<Path, Path> tempToTarget = new LinkedHashMap<>();
-        final ObjectMapper mapper = new ObjectMapper();
-        try {
-            for (Language language : Language.values()) {
-                final String locale = language.getLocale();
-                final Path target = targetDir.resolve(locale + ".json");
-                final Path tempFile = targetDir.resolve(locale + ".json.tmp");
-                tempToTarget.put(tempFile, target);
+        synchronized (DOWNLOAD_LOCK) {
+            Files.createDirectories(targetDir);
+            final Map<Path, Path> tempToTarget = new LinkedHashMap<>();
+            final ObjectMapper mapper = new ObjectMapper();
+            try {
+                for (Language language : Language.values()) {
+                    final String locale = language.getLocale();
+                    final Path target = targetDir.resolve(locale + ".json");
+                    final Path tempFile = targetDir.resolve(locale + ".json.tmp");
+                    tempToTarget.put(tempFile, target);
 
-                final String url = "https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + locale + ".json";
-                Logger.debug("[TimedAzkarService] Downloading " + locale + ".json");
-                fetcher.download(url, tempFile);
+                    final String url = "https://github.com/" + USER_AND_REPO + "/releases/download/" + version + "/" + locale + ".json";
+                    Logger.debug("[TimedAzkarService] Downloading " + locale + ".json");
+                    fetcher.download(url, tempFile);
 
-                final TimedZekrDTO[] parsed = mapper.readValue(tempFile.toFile(), TimedZekrDTO[].class);
-                if (parsed == null || parsed.length == 0) {
-                    throw new IOException("Downloaded timed azkar file is empty: " + locale + ".json");
+                    final TimedZekrDTO[] parsed = mapper.readValue(tempFile.toFile(), TimedZekrDTO[].class);
+                    if (parsed == null || parsed.length == 0) {
+                        throw new IOException("Downloaded timed azkar file is empty: " + locale + ".json");
+                    }
+                    Logger.debug("[TimedAzkarService] Downloaded and validated " + locale + ".json");
                 }
-                Logger.debug("[TimedAzkarService] Downloaded and validated " + locale + ".json");
-            }
 
-            for (Map.Entry<Path, Path> entry : tempToTarget.entrySet()) {
-                try {
-                    Files.move(entry.getKey(), entry.getValue(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(entry.getKey(), entry.getValue(), StandardCopyOption.REPLACE_EXISTING);
+                for (Map.Entry<Path, Path> entry : tempToTarget.entrySet()) {
+                    try {
+                        Files.move(entry.getKey(), entry.getValue(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(entry.getKey(), entry.getValue(), StandardCopyOption.REPLACE_EXISTING);
+                    }
                 }
-            }
-        } finally {
-            for (Path tempFile : tempToTarget.keySet()) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
+            } finally {
+                for (Path tempFile : tempToTarget.keySet()) {
+                    try {
+                        Files.deleteIfExists(tempFile);
+                    } catch (IOException ignored) {
+                    }
                 }
             }
         }
