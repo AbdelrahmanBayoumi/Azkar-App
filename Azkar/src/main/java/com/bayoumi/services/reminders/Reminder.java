@@ -3,12 +3,22 @@ package com.bayoumi.services.reminders;
 import java.util.Date;
 
 public class Reminder {
+    private final String id;
     private Date date;
     private Runnable callback;
 
     public Reminder(Date date, Runnable callback) {
+        this("reminder-" + System.identityHashCode(callback) + "-" + date.getTime(), date, callback);
+    }
+
+    public Reminder(String id, Date date, Runnable callback) {
+        this.id = id;
         this.date = date;
         this.callback = callback;
+    }
+
+    public String getId() {
+        return id;
     }
 
     public Date getDate() {
@@ -29,6 +39,6 @@ public class Reminder {
 
     @Override
     public String toString() {
-        return "Reminder " + hashCode() + " {" + "date=" + date + '}';
+        return "Reminder " + id + " {" + "date=" + date + '}';
     }
 }
