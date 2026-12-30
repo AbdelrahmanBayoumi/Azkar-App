@@ -2,106 +2,175 @@ package com.bayoumi.util;
 
 import io.sentry.Sentry;
 
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.FileHandler;
+import java.util.logging.Formatter;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 
 /**
- * Used to log Exceptions and Information
- *
- * @author Abdelrahman Bayoumi
+ * Facade for application logging backed by a bounded async writer and rotating JUL {@link FileHandler}.
  */
 public class Logger {
 
-    //========= Helper Objects =========
-    private static final SimpleDateFormat DATE_TIME_FORMAT = new SimpleDateFormat("[dd-MM-yyyy] [hh:mm:ss.SSS a]");
-    private static final Object LOCK = new Object();
-    private static PrintWriter PRINT_WRITER;
+    private static final DateTimeFormatter DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("[dd-MM-yyyy] [hh:mm:ss.SSS a]");
+    private static final int MAX_LOG_BYTES = 2 * 1024 * 1024; // 2 MB per file
+    private static final int MAX_LOG_FILES = 3;
+    private static final int QUEUE_CAPACITY = 512;
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 2L;
 
-    /**
-     * initialize printWriter object to log data in a file
-     */
+    private static final Object FILE_LOCK = new Object();
+    private static FileHandler fileHandler;
+    private static ExecutorService logExecutor = createExecutor();
+
     private Logger() {
     }
 
-    public static void init() {
+    private static ExecutorService createExecutor() {
+        return new ThreadPoolExecutor(
+                1, 1,
+                0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(QUEUE_CAPACITY),
+                runnable -> {
+                    Thread t = new Thread(runnable, "Azkar-Logger");
+                    t.setDaemon(true);
+                    return t;
+                },
+                (rejected, executor) -> System.err.println(now() + " => WARNING: Log queue full; dropped log task.")
+        );
+    }
+
+    public static synchronized void init() {
+        init(Paths.get(Constants.assetsPath, "logs"));
+    }
+
+    static synchronized void init(Path logDir) {
         try {
-            PRINT_WRITER = new PrintWriter(new FileWriter(Constants.assetsPath + "/logs/debug.txt", true));
+            Files.createDirectories(logDir);
+            closeFileHandlerLocked();
+            if (logExecutor == null || logExecutor.isShutdown()) {
+                logExecutor = createExecutor();
+            }
+            String pattern = logDir.resolve("debug.%g.log").toAbsolutePath().toString();
+            FileHandler handler = new FileHandler(pattern, MAX_LOG_BYTES, MAX_LOG_FILES, true);
+            handler.setEncoding("UTF-8");
+            handler.setFormatter(new Formatter() {
+                @Override
+                public String format(LogRecord record) {
+                    return record.getMessage() + System.lineSeparator();
+                }
+            });
+            synchronized (FILE_LOCK) {
+                fileHandler = handler;
+            }
         } catch (IOException ex) {
             System.err.println(ex.getLocalizedMessage());
         }
     }
 
     public static void info(String msg) {
-        new Thread(() -> {
-            synchronized (LOCK) {
-                String DataAndTime = DATE_TIME_FORMAT.format(new Date());
-                System.out.println(DataAndTime + " => " + msg);
-                if (PRINT_WRITER != null) {
-                    PRINT_WRITER.println(DataAndTime + " => " + msg);
-                    PRINT_WRITER.flush();
-                }
-            }
-        }).start();
+        submitAsync(() -> writeLine(now() + " => " + msg, false));
+    }
+
+    public static void infoSync(String msg) {
+        writeLine(now() + " => " + msg, false);
     }
 
     public static void debug(Object msg) {
         if (Constants.RUNNING_MODE.equals(Constants.Mode.DEVELOPMENT)) {
-            System.out.println(DATE_TIME_FORMAT.format(new Date()) + " => " + msg.toString());
+            System.out.println(now() + " => " + msg);
         }
     }
 
     public static void warn(String msg) {
-        new Thread(() -> {
-            synchronized (LOCK) {
-                String dataAndTime = DATE_TIME_FORMAT.format(new Date());
-                String logMsg = dataAndTime + " => WARNING: " + msg;
-                System.out.println(logMsg);
-                if (PRINT_WRITER != null) {
-                    PRINT_WRITER.println(logMsg);
-                    PRINT_WRITER.flush();
-                }
-            }
-        }).start();
+        submitAsync(() -> writeLine(now() + " => WARNING: " + msg, false));
     }
 
     public static void warn(String msg, Throwable throwable) {
-        new Thread(() -> {
-            synchronized (LOCK) {
-                String dataAndTime = DATE_TIME_FORMAT.format(new Date());
-                String logMsg = dataAndTime + " => WARNING: " + msg + (throwable != null ? " (" + throwable.getLocalizedMessage() + ")" : "");
-                System.out.println(logMsg);
-                if (PRINT_WRITER != null) {
-                    PRINT_WRITER.println(logMsg);
-                    PRINT_WRITER.flush();
-                }
-            }
-        }).start();
+        submitAsync(() -> {
+            String suffix = throwable != null ? " (" + throwable.getLocalizedMessage() + ")" : "";
+            writeLine(now() + " => WARNING: " + msg + suffix, false);
+        });
     }
 
-
-    public static void error(String msg, Throwable throwable, String CLASS_NAME) {
-        new Thread(() -> {
-            synchronized (LOCK) {
-                if (throwable == null) return;
-                if (Constants.RUNNING_MODE.equals(Constants.Mode.DEVELOPMENT)) {
-                    throwable.printStackTrace();
-                } else {
-                    Sentry.captureException(throwable);
-                }
-                String DataAndTime = DATE_TIME_FORMAT.format(new Date());
-                String m = DataAndTime + " => "
-                        + "Exception[ " + throwable.getLocalizedMessage() + " ] in => "
-                        + CLASS_NAME;
-                m += (msg != null) ? (" => " + msg) : "";
-                System.err.println(m);
-                if (PRINT_WRITER != null) {
-                    PRINT_WRITER.println(m);
-                    PRINT_WRITER.flush();
-                }
+    public static void error(String msg, Throwable throwable, String className) {
+        submitAsync(() -> {
+            if (throwable == null) {
+                return;
             }
-        }).start();
+            if (Constants.RUNNING_MODE.equals(Constants.Mode.DEVELOPMENT)) {
+                throwable.printStackTrace();
+            } else {
+                Sentry.captureException(throwable);
+            }
+            String formatted = now() + " => Exception[ " + throwable.getLocalizedMessage() + " ] in => " + className;
+            if (msg != null) {
+                formatted += " => " + msg;
+            }
+            writeLine(formatted, true);
+        });
+    }
+
+    public static synchronized void shutdown() {
+        ExecutorService executor = logExecutor;
+        if (executor != null && !executor.isShutdown()) {
+            executor.shutdown();
+            try {
+                if (!executor.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                    executor.shutdownNow();
+                }
+            } catch (InterruptedException ex) {
+                executor.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        closeFileHandlerLocked();
+    }
+
+    private static void submitAsync(Runnable task) {
+        ExecutorService executor = logExecutor;
+        if (executor == null || executor.isShutdown()) {
+            task.run();
+            return;
+        }
+        executor.execute(task);
+    }
+
+    private static void writeLine(String line, boolean stderr) {
+        if (stderr) {
+            System.err.println(line);
+        } else {
+            System.out.println(line);
+        }
+        synchronized (FILE_LOCK) {
+            if (fileHandler != null) {
+                fileHandler.publish(new LogRecord(stderr ? Level.SEVERE : Level.INFO, line));
+                fileHandler.flush();
+            }
+        }
+    }
+
+    private static void closeFileHandlerLocked() {
+        synchronized (FILE_LOCK) {
+            if (fileHandler != null) {
+                fileHandler.flush();
+                fileHandler.close();
+                fileHandler = null;
+            }
+        }
+    }
+
+    private static String now() {
+        return DATE_TIME_FORMAT.format(LocalDateTime.now());
     }
 }
