@@ -108,13 +108,24 @@ public class ReminderUtilTest {
         util.validate(first);
         assertEquals(1, fired.get());
 
-        // Jump clock ahead past second (beyond grace) then correct backward before second.
-        util.validate(BASE.plusSeconds(300));
+        // Jump strictly beyond the 2-minute grace window of `second`, then step back before `second`.
+        util.validate(BASE.plusSeconds(400));
+        assertEquals(0, pending.get());
         util.validate(BASE.plusSeconds(10));
         util.validate(second);
 
         assertEquals(1, fired.get());
         assertEquals(1, pending.get());
+
+        // Stepping backward within `first`'s grace window must not re-fire `first`.
+        ReminderUtil dedupCheck = createScheduler(Duration.ofMinutes(2));
+        AtomicInteger firstAgain = new AtomicInteger();
+        dedupCheck.add(new Reminder("first", Date.from(first), firstAgain::incrementAndGet));
+        dedupCheck.validate(first);
+        dedupCheck.validate(first.plusSeconds(10));
+        dedupCheck.validate(first.minusSeconds(5));
+        dedupCheck.validate(first);
+        assertEquals(1, firstAgain.get());
     }
 
     @Test
