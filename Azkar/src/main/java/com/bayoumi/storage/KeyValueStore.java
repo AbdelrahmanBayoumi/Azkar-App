@@ -78,6 +78,35 @@ public abstract class KeyValueStore<K extends Enum<K> & KeyValueDefault> {
         }
     }
 
+    /**
+     * Persists all supplied key/value entries inside a single SQLite transaction.
+     * Any failure rolls back the entire batch so related settings never become inconsistent.
+     */
+    public void setAllOrThrow(Map<K, String> entries) throws SQLException {
+        if (entries == null || entries.isEmpty()) {
+            return;
+        }
+        SqliteTransaction.run(requireConnection(), "Database", connection -> {
+            for (Map.Entry<K, String> entry : entries.entrySet()) {
+                if (existsOrThrow(connection, entry.getKey())) {
+                    update(connection, entry.getKey(), entry.getValue());
+                } else {
+                    insert(connection, entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
+    private boolean existsOrThrow(Connection connection, K key) throws SQLException {
+        final String sql = "SELECT 1 FROM " + tableName + " WHERE key=?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, key.getName());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     protected WriteResult upsertLocked(Connection connection, K key, String value) {
         if (exists(connection, key)) {
             Logger.debug("[KeyValueStore] Update >> " + key + ": [" + value + "]");

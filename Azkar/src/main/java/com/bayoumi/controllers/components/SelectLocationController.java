@@ -10,6 +10,7 @@ import com.bayoumi.models.settings.PrayerTimeSettings;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.ComboBoxAutoComplete;
 import com.bayoumi.util.location.CoordinatesValidator;
 import com.bayoumi.util.prayertimes.PrayerTimesUtil;
@@ -379,7 +380,7 @@ public class SelectLocationController implements Initializable {
         statusLabel.setVisible(true);
         statusLabel.setText(Utility.toUTF(bundle.getString("loading")) + "...");
         statusLabel.setStyle("-fx-text-fill: -fx-green;");
-        Thread autoLocationThread = new Thread(() -> {
+        final boolean submitted = AppExecutors.submitIo(() -> {
             try {
                 City city = LocationService.getCity(IpChecker.getIp());
                 Logger.debug("LocationService.getCity(IP): " + city);
@@ -418,8 +419,9 @@ public class SelectLocationController implements Initializable {
                 });
             }
         });
-        autoLocationThread.setDaemon(true);
-        autoLocationThread.start();
+        if (!submitted) {
+            setAutoControlsDisabled(false);
+        }
     }
 
     private boolean isWindowShowing() {
@@ -454,7 +456,7 @@ public class SelectLocationController implements Initializable {
         showSearchSuccess(Utility.toUTF(bundle.getString("location.search.searching")));
 
         String lang = Settings.getInstance().getLanguage().getLocale();
-        Thread searchThread = new Thread(() -> {
+        final boolean submitted = AppExecutors.submitIo(() -> {
             try {
                 List<OnlineLocationResult> results = LocationSearchService.search(query, lang);
                 Platform.runLater(() -> {
@@ -489,8 +491,9 @@ public class SelectLocationController implements Initializable {
                 });
             }
         });
-        searchThread.setDaemon(true);
-        searchThread.start();
+        if (!submitted) {
+            searchLocationButton.setDisable(false);
+        }
     }
 
     private void selectOnlineResult(OnlineLocationResult result) {
@@ -515,19 +518,25 @@ public class SelectLocationController implements Initializable {
         if (selectedOnlineResult == null) {
             return;
         }
-        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.ONLINE_SEARCH);
         String countryValue = !selectedOnlineResult.getCountryCode().isEmpty()
                 ? selectedOnlineResult.getCountryCode()
                 : selectedOnlineResult.getCountryName();
         String cityValue = !selectedOnlineResult.getCityName().isEmpty()
                 ? selectedOnlineResult.getCityName()
                 : selectedOnlineResult.getDisplayName();
-        prayerTimeSettings.setCountry(countryValue);
-        prayerTimeSettings.setCity(cityValue);
-        prayerTimeSettings.setLatitude(selectedOnlineResult.getLatitude());
-        prayerTimeSettings.setLongitude(selectedOnlineResult.getLongitude());
-        syncCustomCoordinateFieldsFromSettings();
-        prayerTimeSettings.handleNotifyObservers();
+        try {
+            prayerTimeSettings.saveLocation(
+                    LocationSelectionMode.ONLINE_SEARCH,
+                    countryValue,
+                    cityValue,
+                    selectedOnlineResult.getLatitude(),
+                    selectedOnlineResult.getLongitude()
+            );
+            syncCustomCoordinateFieldsFromSettings();
+        } catch (Exception ex) {
+            Logger.error("Failed to save online search location", ex, getClass().getName() + ".onSearchSelectionUpdate()");
+            showSearchError(Utility.toUTF(bundle.getString("location.search.error")));
+        }
     }
 
     @FXML
@@ -565,15 +574,17 @@ public class SelectLocationController implements Initializable {
     }
 
     private void persistValidCoordinates(double lat, double lon) {
-        setCoordinateFieldsText(
-                CoordinatesValidator.formatCoordinate(lat),
-                CoordinatesValidator.formatCoordinate(lon)
-        );
-        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.COORDINATES);
-        prayerTimeSettings.setLatitude(lat);
-        prayerTimeSettings.setLongitude(lon);
-        coordinatesDirty = false;
-        prayerTimeSettings.handleNotifyObservers();
+        try {
+            prayerTimeSettings.saveLocation(LocationSelectionMode.COORDINATES, null, null, lat, lon);
+            setCoordinateFieldsText(
+                    CoordinatesValidator.formatCoordinate(lat),
+                    CoordinatesValidator.formatCoordinate(lon)
+            );
+            coordinatesDirty = false;
+        } catch (Exception ex) {
+            Logger.error("Failed to save custom coordinates", ex, getClass().getName() + ".persistValidCoordinates()");
+            showCoordinatesError(Utility.toUTF(bundle.getString("location.coordinates.invalid")));
+        }
     }
 
     @FXML
@@ -682,29 +693,45 @@ public class SelectLocationController implements Initializable {
             return false;
         }
         hideManualStatus();
-        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.CITY_LIST);
-        manualLatitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLatitude()));
-        manualLongitude.setText(CoordinatesValidator.formatCoordinate(cities.getValue().getLongitude()));
-        prayerTimeSettings.setCountry(countries.getValue().getCode());
-        prayerTimeSettings.setCity(cities.getValue().getEnglishName());
-        prayerTimeSettings.setLatitude(Double.parseDouble(manualLatitude.getText()));
-        prayerTimeSettings.setLongitude(Double.parseDouble(manualLongitude.getText()));
-        syncCustomCoordinateFieldsFromSettings();
-        prayerTimeSettings.handleNotifyObservers();
-        return true;
+        String formattedLat = CoordinatesValidator.formatCoordinate(cities.getValue().getLatitude());
+        String formattedLon = CoordinatesValidator.formatCoordinate(cities.getValue().getLongitude());
+        try {
+            prayerTimeSettings.saveLocation(
+                    LocationSelectionMode.CITY_LIST,
+                    countries.getValue().getCode(),
+                    cities.getValue().getEnglishName(),
+                    Double.parseDouble(formattedLat),
+                    Double.parseDouble(formattedLon)
+            );
+            manualLatitude.setText(formattedLat);
+            manualLongitude.setText(formattedLon);
+            syncCustomCoordinateFieldsFromSettings();
+            return true;
+        } catch (Exception ex) {
+            Logger.error("Failed to save manual location", ex, getClass().getName() + ".persistManualLocation()");
+            return false;
+        }
     }
 
     private void onAutoLocationUpdate() {
         if (!isAutoDetectionValid()) {
             return;
         }
-        prayerTimeSettings.setLocationSelectionMode(LocationSelectionMode.AUTO);
-        prayerTimeSettings.setCountry(autoCountry.getText());
-        prayerTimeSettings.setCity(autoCity.getText());
-        prayerTimeSettings.setLatitude(Double.parseDouble(autoLatitude.getText()));
-        prayerTimeSettings.setLongitude(Double.parseDouble(autoLongitude.getText()));
-        syncCustomCoordinateFieldsFromSettings();
-        prayerTimeSettings.handleNotifyObservers();
+        try {
+            prayerTimeSettings.saveLocation(
+                    LocationSelectionMode.AUTO,
+                    autoCountry.getText(),
+                    autoCity.getText(),
+                    Double.parseDouble(autoLatitude.getText()),
+                    Double.parseDouble(autoLongitude.getText())
+            );
+            syncCustomCoordinateFieldsFromSettings();
+        } catch (Exception ex) {
+            Logger.error("Failed to save auto location", ex, getClass().getName() + ".onAutoLocationUpdate()");
+            statusLabel.setVisible(true);
+            statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
+            statusLabel.setStyle("-fx-text-fill: -fx-red;");
+        }
     }
 
     public boolean saveSelectedLocation() {
