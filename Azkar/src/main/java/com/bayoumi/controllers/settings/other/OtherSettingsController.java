@@ -10,6 +10,7 @@ import com.bayoumi.services.update.UpdateHandler;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
 import com.bayoumi.util.gui.ScrollHandler;
@@ -194,7 +195,7 @@ public class OtherSettingsController implements Initializable, SettingsInterface
     @FXML
     private void checkForUpdate() {
         loadingBox.setVisible(true);
-        new Thread(() -> {
+        final boolean submitted = AppExecutors.submitIo(() -> {
             switch (UpdateHandler.getInstance().checkUpdate()) {
                 case 0:
                     Logger.info(getClass().getName() + ".checkForUpdate(): " + "No Update Found");
@@ -209,7 +210,10 @@ public class OtherSettingsController implements Initializable, SettingsInterface
                     break;
             }
             Platform.runLater(() -> loadingBox.setVisible(false));
-        }).start();
+        });
+        if (!submitted) {
+            loadingBox.setVisible(false);
+        }
     }
 
     @FXML

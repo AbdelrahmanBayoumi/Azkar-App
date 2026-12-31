@@ -3,6 +3,7 @@ package com.bayoumi.controllers.dialog;
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.util.ByteUtil;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.web.WebUtilities;
 import com.jfoenix.controls.JFXProgressBar;
@@ -41,7 +42,7 @@ public class DownloadResourcesController {
                 onClosedAndNotFinished.run();
             }
         });
-        new Thread(() -> {
+        AppExecutors.submitIo(() -> {
             try {
                 WebUtilities.downloadFile(url, downloadedFilePath, (field, fileName, bytesWritten, totalBytes) ->
                         Platform.runLater(() -> {
@@ -55,6 +56,6 @@ public class DownloadResourcesController {
                 Platform.runLater(() -> BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString(errorMsgKey)), bundle));
                 Platform.runLater(stage::close);
             }
-        }).start();
+        });
     }
 }

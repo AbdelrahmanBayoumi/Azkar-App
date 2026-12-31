@@ -4,6 +4,7 @@ import com.bayoumi.models.UpdateInfo;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.install4j.api.launcher.ApplicationLauncher;
 import com.install4j.api.launcher.Variables;
@@ -119,7 +120,7 @@ public class UpdateHandler {
                 UpdateDecision decision = BuilderUI.showUpdateDetails(currentUpdateInfo, version);
                 switch (decision) {
                     case UPDATE:
-                        new Thread(() -> UpdateHandler.getInstance().install()).start();
+                        AppExecutors.submitIo(() -> UpdateHandler.getInstance().install());
                         break;
                     case SKIP:
                         if (!UpdateSkipPolicy.isBlank(offeredVersion)) {

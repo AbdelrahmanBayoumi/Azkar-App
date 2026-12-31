@@ -69,17 +69,19 @@ public class SettingsController {
     @FXML
     private void maximizeFont() {
         isChanged = true;
-        textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, (textPreview.getFont().getSize() + 1) > 60 ? 60 : textPreview.getFont().getSize() + 1));
-        fontSizeLabel.setText(String.valueOf((int) textPreview.getFont().getSize()));
-        new Thread(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize((int) textPreview.getFont().getSize())).start();
+        int fontSize = (int) Math.min(60, textPreview.getFont().getSize() + 1);
+        textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, fontSize));
+        fontSizeLabel.setText(String.valueOf(fontSize));
+        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
     }
 
     @FXML
     private void minimizeFont() {
         isChanged = true;
-        textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, (textPreview.getFont().getSize() - 1) < 10 ? 10 : textPreview.getFont().getSize() - 1));
-        fontSizeLabel.setText(String.valueOf((int) textPreview.getFont().getSize()));
-        new Thread(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize((int) textPreview.getFont().getSize())).start();
+        int fontSize = (int) Math.max(10, textPreview.getFont().getSize() - 1);
+        textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, fontSize));
+        fontSizeLabel.setText(String.valueOf(fontSize));
+        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
     }
 
     @FXML

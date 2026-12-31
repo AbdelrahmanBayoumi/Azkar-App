@@ -10,6 +10,7 @@ import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
 import com.bayoumi.util.audio.AudioPlayer;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.ScrollHandler;
@@ -380,7 +381,7 @@ public class TimedAzkarController implements Initializable {
         }
         isDownloading = true;
         progressBox.setVisible(true);
-        new Thread(() -> {
+        final boolean submitted = AppExecutors.submitIo(() -> {
             boolean downloadSuccess = FileDownloader.downloadFile(audioPath, audioFile);
             Platform.runLater(() -> {
                 isDownloading = false;
@@ -399,7 +400,12 @@ public class TimedAzkarController implements Initializable {
                     progressBox.setVisible(false);
                 }
             });
-        }).start();
+        });
+        if (!submitted) {
+            isDownloading = false;
+            deleteAudioFileQuietly(audioFile);
+            progressBox.setVisible(false);
+        }
     }
 
     static File createTempAudioFile(Path tempDir) throws IOException {
