@@ -4,6 +4,7 @@ import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.jfoenix.controls.JFXCheckBox;
 import com.jfoenix.controls.JFXDialog;
 import javafx.fxml.FXML;
@@ -17,17 +18,9 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 
 import java.util.ResourceBundle;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 
 public class SettingsController {
-
-    private static final ExecutorService PREFERENCE_WRITER = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "timed-azkar-settings-writer");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     @FXML
     private Label fontSizeLabel, changeFontSizeLabel;
@@ -72,7 +65,7 @@ public class SettingsController {
         int fontSize = (int) Math.min(60, textPreview.getFont().getSize() + 1);
         textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, fontSize));
         fontSizeLabel.setText(String.valueOf(fontSize));
-        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
+        AppExecutors.submitDbWrite(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
     }
 
     @FXML
@@ -81,13 +74,13 @@ public class SettingsController {
         int fontSize = (int) Math.max(10, textPreview.getFont().getSize() - 1);
         textPreview.setFont(Font.font(Constants.QURAN_FONT_FAMILY, FontWeight.BOLD, fontSize));
         fontSizeLabel.setText(String.valueOf(fontSize));
-        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
+        AppExecutors.submitDbWrite(() -> Settings.getInstance().getAzkarSettings().setTimedAzkarFontSize(fontSize));
     }
 
     @FXML
     private void onCloseOnCompletionChange() {
         boolean selected = closeOnCompletionCheckBox.isSelected();
-        PREFERENCE_WRITER.execute(() -> Settings.getInstance().getAzkarSettings().setCloseTimedAzkarOnCompletion(selected));
+        AppExecutors.submitDbWrite(() -> Settings.getInstance().getAzkarSettings().setCloseTimedAzkarOnCompletion(selected));
     }
 
     @FXML

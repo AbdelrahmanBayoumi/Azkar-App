@@ -16,6 +16,7 @@ public final class AppExecutors {
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 2L;
 
     private static ExecutorService ioExecutor;
+    private static ExecutorService dbWriterExecutor;
     private static ScheduledThreadPoolExecutor scheduler;
     private static boolean shuttingDown = false;
 
@@ -31,6 +32,17 @@ public final class AppExecutors {
             return false;
         }
         io().submit(task);
+        return true;
+    }
+
+    public static synchronized boolean submitDbWrite(Runnable task) {
+        if (shuttingDown) {
+            return false;
+        }
+        if (dbWriterExecutor == null) {
+            dbWriterExecutor = Executors.newSingleThreadExecutor(daemonThreadFactory("Azkar-DBWriter-"));
+        }
+        dbWriterExecutor.submit(task);
         return true;
     }
 
@@ -63,19 +75,23 @@ public final class AppExecutors {
     public static void shutdown() {
         final ScheduledThreadPoolExecutor schedulerToStop;
         final ExecutorService ioToStop;
+        final ExecutorService dbWriterToStop;
         synchronized (AppExecutors.class) {
             shuttingDown = true;
             schedulerToStop = scheduler;
             ioToStop = ioExecutor;
+            dbWriterToStop = dbWriterExecutor;
         }
         shutdownExecutor(schedulerToStop);
         shutdownExecutor(ioToStop);
+        shutdownExecutor(dbWriterToStop);
     }
 
     static synchronized void resetForTests() {
         shuttingDown = false;
         scheduler = null;
         ioExecutor = null;
+        dbWriterExecutor = null;
     }
 
     private static void shutdownExecutor(ExecutorService executor) {

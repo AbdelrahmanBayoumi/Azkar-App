@@ -24,7 +24,7 @@ import java.util.logging.LogRecord;
 public class Logger {
 
     private static final DateTimeFormatter DATE_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("[dd-MM-yyyy] [hh:mm:ss.SSS a]");
+            DateTimeFormatter.ofPattern("'['dd-MM-yyyy'] ['hh:mm:ss.SSS a']'");
     private static final int MAX_LOG_BYTES = 2 * 1024 * 1024; // 2 MB per file
     private static final int MAX_LOG_FILES = 3;
     private static final int QUEUE_CAPACITY = 512;

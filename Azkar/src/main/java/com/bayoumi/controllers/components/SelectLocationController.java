@@ -510,13 +510,14 @@ public class SelectLocationController implements Initializable {
         searchLatitude.setText(CoordinatesValidator.formatCoordinate(result.getLatitude()));
         searchLongitude.setText(CoordinatesValidator.formatCoordinate(result.getLongitude()));
 
-        onSearchSelectionUpdate();
-        showSearchSuccess(Utility.toUTF(bundle.getString("location.search.saved")));
+        if (onSearchSelectionUpdate()) {
+            showSearchSuccess(Utility.toUTF(bundle.getString("location.search.saved")));
+        }
     }
 
-    private void onSearchSelectionUpdate() {
+    private boolean onSearchSelectionUpdate() {
         if (selectedOnlineResult == null) {
-            return;
+            return false;
         }
         String countryValue = !selectedOnlineResult.getCountryCode().isEmpty()
                 ? selectedOnlineResult.getCountryCode()
@@ -533,9 +534,11 @@ public class SelectLocationController implements Initializable {
                     selectedOnlineResult.getLongitude()
             );
             syncCustomCoordinateFieldsFromSettings();
+            return true;
         } catch (Exception ex) {
             Logger.error("Failed to save online search location", ex, getClass().getName() + ".onSearchSelectionUpdate()");
             showSearchError(Utility.toUTF(bundle.getString("location.search.error")));
+            return false;
         }
     }
 
@@ -569,11 +572,13 @@ public class SelectLocationController implements Initializable {
         if (!PrayerTimesUtil.areCoordinatesSupported(prayerTimeSettings, lat, lon, Utilities.getCurrentDate())) {
             return "location.coordinates.unsupported";
         }
-        persistValidCoordinates(lat, lon);
+        if (!persistValidCoordinates(lat, lon)) {
+            return "location.coordinates.invalid";
+        }
         return null;
     }
 
-    private void persistValidCoordinates(double lat, double lon) {
+    private boolean persistValidCoordinates(double lat, double lon) {
         try {
             prayerTimeSettings.saveLocation(LocationSelectionMode.COORDINATES, null, null, lat, lon);
             setCoordinateFieldsText(
@@ -581,9 +586,11 @@ public class SelectLocationController implements Initializable {
                     CoordinatesValidator.formatCoordinate(lon)
             );
             coordinatesDirty = false;
+            return true;
         } catch (Exception ex) {
             Logger.error("Failed to save custom coordinates", ex, getClass().getName() + ".persistValidCoordinates()");
             showCoordinatesError(Utility.toUTF(bundle.getString("location.coordinates.invalid")));
+            return false;
         }
     }
 
@@ -713,9 +720,9 @@ public class SelectLocationController implements Initializable {
         }
     }
 
-    private void onAutoLocationUpdate() {
+    private boolean onAutoLocationUpdate() {
         if (!isAutoDetectionValid()) {
-            return;
+            return false;
         }
         try {
             prayerTimeSettings.saveLocation(
@@ -726,11 +733,13 @@ public class SelectLocationController implements Initializable {
                     Double.parseDouble(autoLongitude.getText())
             );
             syncCustomCoordinateFieldsFromSettings();
+            return true;
         } catch (Exception ex) {
             Logger.error("Failed to save auto location", ex, getClass().getName() + ".onAutoLocationUpdate()");
             statusLabel.setVisible(true);
             statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
             applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
+            return false;
         }
     }
 
@@ -740,15 +749,13 @@ public class SelectLocationController implements Initializable {
                 return applyCustomCoordinatesWithFeedback();
             case ONLINE_SEARCH:
                 if (isSearchSelectionValid()) {
-                    onSearchSelectionUpdate();
-                    return true;
+                    return onSearchSelectionUpdate();
                 }
                 showSearchError(Utility.toUTF(bundle.getString("location.search.selectFirst")));
                 return false;
             case AUTO:
                 if (isAutoDetectionValid()) {
-                    onAutoLocationUpdate();
-                    return true;
+                    return onAutoLocationUpdate();
                 }
                 if (persistManualLocation()) {
                     return true;

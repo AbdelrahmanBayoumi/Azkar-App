@@ -29,6 +29,8 @@ public class LoggerTest {
         String content = new String(Files.readAllBytes(logFile), StandardCharsets.UTF_8);
         assertTrue(content.contains("first-message"));
         assertTrue(content.contains("WARNING: second-message"));
+        assertTrue("Expected literal brackets around date and time",
+                content.matches("(?s).*\\[\\d{2}-\\d{2}-\\d{4}\\] \\[\\d{2}:\\d{2}:\\d{2}\\.\\d{3} [AP]M\\] => first-message.*"));
     }
 
     @Test
