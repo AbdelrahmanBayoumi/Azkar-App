@@ -29,6 +29,10 @@
 - 💬 Stabilize `PopOverUtil` hover hide delay (`250ms`) and RTL orientation [#81](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/81) [#146](https://github.com/AbdelrahmanBayoumi/Azkar-App/pull/146)
 - 🕒 Update bundled JRE timezone data (fixes Morocco prayer times) [#121](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/121)
 
+### Enhancement
+
+- 🌙 Add a **System default** theme option that follows the OS light/dark setting [#113](https://github.com/AbdelrahmanBayoumi/Azkar-App/issues/113)
+
 ## [1.3.0](https://github.com/AbdelrahmanBayoumi/Azkar-App/releases/tag/1.3.0) - 2025-05-06
 
 ### Add
