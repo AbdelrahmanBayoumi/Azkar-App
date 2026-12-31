@@ -1,5 +1,7 @@
 package com.bayoumi.util.concurrent;
 
+import com.bayoumi.util.Logger;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -23,7 +25,7 @@ public final class AppExecutors {
     private AppExecutors() {
     }
 
-    public static synchronized boolean isShuttingDown() {
+    static synchronized boolean isShuttingDown() {
         return shuttingDown;
     }
 
@@ -31,7 +33,7 @@ public final class AppExecutors {
         if (shuttingDown) {
             return false;
         }
-        io().submit(task);
+        io().execute(wrapLogged(task, AppExecutors.class.getName() + ".submitIo()"));
         return true;
     }
 
@@ -42,7 +44,7 @@ public final class AppExecutors {
         if (dbWriterExecutor == null) {
             dbWriterExecutor = Executors.newSingleThreadExecutor(daemonThreadFactory("Azkar-DBWriter-"));
         }
-        dbWriterExecutor.submit(task);
+        dbWriterExecutor.execute(wrapLogged(task, AppExecutors.class.getName() + ".submitDbWrite()"));
         return true;
     }
 
@@ -50,11 +52,11 @@ public final class AppExecutors {
         if (shuttingDown) {
             return false;
         }
-        scheduler().schedule(task, delay, unit);
+        scheduler().schedule(wrapLogged(task, AppExecutors.class.getName() + ".schedule()"), delay, unit);
         return true;
     }
 
-    public static synchronized ExecutorService io() {
+    private static ExecutorService io() {
         if (ioExecutor == null && !shuttingDown) {
             ioExecutor = Executors.newFixedThreadPool(IO_POOL_SIZE, daemonThreadFactory("Azkar-IO-"));
         }
@@ -92,6 +94,16 @@ public final class AppExecutors {
         scheduler = null;
         ioExecutor = null;
         dbWriterExecutor = null;
+    }
+
+    private static Runnable wrapLogged(Runnable task, String context) {
+        return () -> {
+            try {
+                task.run();
+            } catch (Throwable ex) {
+                Logger.error("Background task failed", ex, context);
+            }
+        };
     }
 
     private static void shutdownExecutor(ExecutorService executor) {

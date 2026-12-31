@@ -44,9 +44,7 @@ public class AbsoluteAzkarService {
         final List<AbsoluteZekr> immutable = Collections.unmodifiableList(loaded);
         synchronized (this) {
             this.snapshot = immutable;
-            if (immutable.isEmpty()) {
-                this.currentIndex = 0;
-            } else if (this.currentIndex >= immutable.size()) {
+            if (immutable.isEmpty() || this.currentIndex >= immutable.size()) {
                 this.currentIndex = 0;
             }
         }

@@ -1,5 +1,7 @@
 package com.bayoumi.storage;
 
+import com.bayoumi.util.Logger;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -96,6 +98,21 @@ public final class SqliteTransaction {
                 primaryException.addSuppressed(restoreEx);
             } else {
                 rethrow(restoreEx);
+            }
+        }
+    }
+
+    public static void closeQuietly(Connection con, String context) {
+        if (con == null) {
+            return;
+        }
+        synchronized (con) {
+            try {
+                if (!con.isClosed()) {
+                    con.close();
+                }
+            } catch (SQLException ex) {
+                Logger.error("Failed to close database connection", ex, context);
             }
         }
     }

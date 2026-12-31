@@ -48,17 +48,8 @@ public class DatabaseManager {
             return;
         }
         Connection connection = databaseManager.con;
-        synchronized (connection) {
-            try {
-                if (!connection.isClosed()) {
-                    connection.close();
-                }
-            } catch (SQLException ex) {
-                Logger.error("Failed to close database connection", ex, DatabaseManager.class.getName() + ".closeIfInitialized()");
-            } finally {
-                databaseManager.con = null;
-            }
-        }
+        databaseManager.con = null;
+        SqliteTransaction.closeQuietly(connection, DatabaseManager.class.getName() + ".closeIfInitialized()");
     }
 
     public boolean init() {

@@ -179,6 +179,7 @@ public class AbsoluteAzkarController implements Initializable {
             refreshFromService();
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".editRow(id: " + row.getId() + ")");
+            showErrorAlert("azkarSaveError");
         }
     }
 
@@ -194,7 +195,13 @@ public class AbsoluteAzkarController implements Initializable {
             refreshFromService();
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".deleteRow(id: " + row.getId() + ")");
+            showErrorAlert("deleteAllAzkarError");
         }
+    }
+
+    private void showErrorAlert(String messageKey) {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        BuilderUI.showOkAlert(Alert.AlertType.ERROR, Utility.toUTF(bundle.getString(messageKey)), bundle);
     }
 
     private void runConfirmedMutation(String confirmKey, String errorKey, SqlMutation mutation, String logContext) {
@@ -236,6 +243,7 @@ public class AbsoluteAzkarController implements Initializable {
             newZekr.setText("");
         } catch (SQLException ex) {
             Logger.error(null, ex, getClass().getName() + ".newZekrAddAction()");
+            showErrorAlert("azkarSaveError");
         }
     }
 

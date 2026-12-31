@@ -537,7 +537,7 @@ public class SelectLocationController implements Initializable {
             return true;
         } catch (Exception ex) {
             Logger.error("Failed to save online search location", ex, getClass().getName() + ".onSearchSelectionUpdate()");
-            showSearchError(Utility.toUTF(bundle.getString("location.search.error")));
+            showSearchError(Utility.toUTF(bundle.getString("location.save.error")));
             return false;
         }
     }
@@ -573,7 +573,7 @@ public class SelectLocationController implements Initializable {
             return "location.coordinates.unsupported";
         }
         if (!persistValidCoordinates(lat, lon)) {
-            return "location.coordinates.invalid";
+            return "location.save.error";
         }
         return null;
     }
@@ -589,7 +589,7 @@ public class SelectLocationController implements Initializable {
             return true;
         } catch (Exception ex) {
             Logger.error("Failed to save custom coordinates", ex, getClass().getName() + ".persistValidCoordinates()");
-            showCoordinatesError(Utility.toUTF(bundle.getString("location.coordinates.invalid")));
+            showCoordinatesError(Utility.toUTF(bundle.getString("location.save.error")));
             return false;
         }
     }
@@ -716,6 +716,7 @@ public class SelectLocationController implements Initializable {
             return true;
         } catch (Exception ex) {
             Logger.error("Failed to save manual location", ex, getClass().getName() + ".persistManualLocation()");
+            showManualError(Utility.toUTF(bundle.getString("location.save.error")));
             return false;
         }
     }
@@ -737,7 +738,7 @@ public class SelectLocationController implements Initializable {
         } catch (Exception ex) {
             Logger.error("Failed to save auto location", ex, getClass().getName() + ".onAutoLocationUpdate()");
             statusLabel.setVisible(true);
-            statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
+            statusLabel.setText(Utility.toUTF(bundle.getString("location.save.error")));
             applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
             return false;
         }
@@ -757,8 +758,8 @@ public class SelectLocationController implements Initializable {
                 if (isAutoDetectionValid()) {
                     return onAutoLocationUpdate();
                 }
-                if (persistManualLocation()) {
-                    return true;
+                if (hasValidManualSelection(countries.getValue(), cities.getValue())) {
+                    return persistManualLocation();
                 }
                 statusLabel.setText(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
                 applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
@@ -766,11 +767,11 @@ public class SelectLocationController implements Initializable {
                 return false;
             case CITY_LIST:
             default:
-                if (persistManualLocation()) {
-                    return true;
+                if (!hasValidManualSelection(countries.getValue(), cities.getValue())) {
+                    showManualError(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
+                    return false;
                 }
-                showManualError(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
-                return false;
+                return persistManualLocation();
         }
     }
 

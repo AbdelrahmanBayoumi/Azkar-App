@@ -40,17 +40,8 @@ public class LocationsDBManager {
             return;
         }
         Connection connection = databaseManager.con;
-        synchronized (connection) {
-            try {
-                if (!connection.isClosed()) {
-                    connection.close();
-                }
-            } catch (SQLException ex) {
-                Logger.error("Failed to close locations database connection", ex, LocationsDBManager.class.getName() + ".closeIfInitialized()");
-            } finally {
-                databaseManager.con = null;
-            }
-        }
+        databaseManager.con = null;
+        SqliteTransaction.closeQuietly(connection, LocationsDBManager.class.getName() + ".closeIfInitialized()");
     }
 
     static Connection openDatabaseConnection(Path bundledPath, Path fallbackPath) {

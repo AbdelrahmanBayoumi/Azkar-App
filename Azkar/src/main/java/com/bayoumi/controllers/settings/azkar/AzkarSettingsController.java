@@ -39,6 +39,7 @@ import javafx.stage.Stage;
 import java.io.File;
 import java.net.URL;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.ResourceBundle;
 
@@ -409,13 +410,14 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void showZekr() {
-        final java.util.Optional<AbsoluteZekr> zekr = AbsoluteAzkarService.getInstance().randomZekr(new Random());
+        final Random random = new Random();
+        final Optional<AbsoluteZekr> zekr = AbsoluteAzkarService.getInstance().randomZekr(random);
         if (!zekr.isPresent()) {
             return;
         }
         Platform.runLater(() -> {
             Image image = null;
-            if (new Random().nextInt(999) % 2 == 0) {
+            if (random.nextInt(999) % 2 == 0) {
                 image = new Image("/com/bayoumi/images/Kaaba.png");
             }
             try {
