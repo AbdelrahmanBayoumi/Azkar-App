@@ -2,7 +2,7 @@ package com.bayoumi.models.settings;
 
 import com.bayoumi.storage.preferences.Preferences;
 import com.bayoumi.storage.preferences.PreferencesType;
-import com.bayoumi.util.gui.notfication.NotificationAudio;
+import com.bayoumi.util.gui.notification.NotificationAudio;
 
 import java.util.Observable;
 

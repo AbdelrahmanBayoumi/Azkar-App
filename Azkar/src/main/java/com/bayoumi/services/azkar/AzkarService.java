@@ -6,10 +6,10 @@ import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.EditablePeriodTimerTask;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
-import com.bayoumi.util.gui.notfication.Notification;
-import com.bayoumi.util.gui.notfication.NotificationAudio;
-import com.bayoumi.util.gui.notfication.NotificationContent;
-import com.bayoumi.util.gui.notfication.NotificationOwnerManager;
+import com.bayoumi.util.gui.notification.Notification;
+import com.bayoumi.util.gui.notification.NotificationAudio;
+import com.bayoumi.util.gui.notification.NotificationContent;
+import com.bayoumi.util.gui.notification.NotificationOwnerManager;
 import javafx.application.Platform;
 
 import java.util.Optional;

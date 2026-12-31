@@ -1,4 +1,4 @@
-package com.bayoumi.util.gui.notfication;
+package com.bayoumi.util.gui.notification;
 
 import javafx.application.Platform;
 import javafx.stage.Stage;
