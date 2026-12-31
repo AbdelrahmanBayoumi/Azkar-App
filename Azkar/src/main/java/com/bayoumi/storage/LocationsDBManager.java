@@ -27,11 +27,21 @@ public class LocationsDBManager {
         }
     }
 
-    public static LocationsDBManager getInstance() throws SQLException {
+    // skipcq: JAVA-S1049 Singleton intentionally returned while legacy callers read `con`.
+    public static synchronized LocationsDBManager getInstance() throws SQLException {
         if (databaseManager == null) {
             databaseManager = new LocationsDBManager();
         }
         return databaseManager;
+    }
+
+    public static synchronized void closeIfInitialized() {
+        if (databaseManager == null || databaseManager.con == null) {
+            return;
+        }
+        Connection connection = databaseManager.con;
+        databaseManager.con = null;
+        SqliteTransaction.closeQuietly(connection, LocationsDBManager.class.getName() + ".closeIfInitialized()");
     }
 
     static Connection openDatabaseConnection(Path bundledPath, Path fallbackPath) {

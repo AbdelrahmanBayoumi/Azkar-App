@@ -5,6 +5,7 @@ import com.bayoumi.util.AppPropertiesUtil;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.OSUtil;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.web.forms.Feedback;
 import com.jfoenix.controls.JFXButton;
 import com.jfoenix.controls.JFXTextArea;
@@ -132,22 +133,22 @@ public class FeedbackController implements Initializable {
 
     @FXML
     private void send() {
-        new Thread(() -> {
+        progress.setVisible(true);
+        if (!subject.validate() || !email.validate()) {
+            progress.setVisible(false);
+            return;
+        }
+        final String feedbackType = getType();
+        final String feedbackSubject = subject.getText();
+        final String feedbackEmail = email.getText();
+        final String feedbackDetails = details.getText();
+        final boolean submitted = AppExecutors.submitIo(() -> {
             try {
-                progress.setVisible(true);
-                if (!subject.validate() || !email.validate()) {
-                    progress.setVisible(false);
-                    return;
-                }
-                if (!email.validate()) {
-                    progress.setVisible(false);
-                    return;
-                }
                 final Feedback feedback = new Feedback(
-                        getType(),
-                        subject.getText(),
-                        email.getText(),
-                        details.getText(),
+                        feedbackType,
+                        feedbackSubject,
+                        feedbackEmail,
+                        feedbackDetails,
                         OSUtil.getOSName(),
                         AppPropertiesUtil.getAllAppPropsAsJsonString()
                 );
@@ -181,7 +182,10 @@ public class FeedbackController implements Initializable {
                 progress.setVisible(false);
                 reset();
             });
-        }).start();
+        });
+        if (!submitted) {
+            progress.setVisible(false);
+        }
     }
 
 

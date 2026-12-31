@@ -24,7 +24,7 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.bayoumi.util.gui.notfication;
+package com.bayoumi.util.gui.notification;
 
 import com.bayoumi.models.settings.NotificationColor;
 import com.bayoumi.util.Logger;

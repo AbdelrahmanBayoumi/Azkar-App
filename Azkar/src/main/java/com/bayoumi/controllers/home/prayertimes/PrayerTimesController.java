@@ -10,6 +10,7 @@ import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.prayertimes.PrayerTimesUtil;
 import com.bayoumi.util.time.Utilities;
 import javafx.application.Platform;
@@ -234,15 +235,17 @@ public class PrayerTimesController implements Initializable {
     @FXML
     private void reload() {
         Logger.debug("reload() start");
-        new Thread(() -> {
+        AppExecutors.submitIo(() -> {
             try {
                 Platform.runLater(() -> loadingBox.setVisible(true));
                 setPrayerTimes(PrayerTimesUtil.getPrayerTimesToday(settings.getPrayerTimeSettings(), Launcher.homeController.date));
                 Thread.sleep(200);
                 Platform.runLater(() -> loadingBox.setVisible(false));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             } catch (Exception e) {
                 Logger.error(e.getLocalizedMessage(), e, getClass().getName() + ".reload()");
             }
-        }).start();
+        });
     }
 }

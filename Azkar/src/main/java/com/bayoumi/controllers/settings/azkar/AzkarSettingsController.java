@@ -2,6 +2,7 @@ package com.bayoumi.controllers.settings.azkar;
 
 import com.bayoumi.controllers.settings.SettingsInterface;
 import com.bayoumi.models.azkar.AbsoluteZekr;
+import com.bayoumi.services.azkar.AbsoluteAzkarService;
 import com.bayoumi.models.settings.*;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
@@ -12,9 +13,9 @@ import com.bayoumi.util.gui.*;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
-import com.bayoumi.util.gui.notfication.Notification;
-import com.bayoumi.util.gui.notfication.NotificationAudio;
-import com.bayoumi.util.gui.notfication.NotificationContent;
+import com.bayoumi.util.gui.notification.Notification;
+import com.bayoumi.util.gui.notification.NotificationAudio;
+import com.bayoumi.util.gui.notification.NotificationContent;
 import com.bayoumi.util.time.ArabicNumeralDiscrimination;
 import com.jfoenix.controls.*;
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
@@ -38,6 +39,7 @@ import javafx.stage.Stage;
 import java.io.File;
 import java.net.URL;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.ResourceBundle;
 
@@ -408,19 +410,18 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void showZekr() {
-        if (AbsoluteZekr.absoluteZekrObservableList.isEmpty()) {
+        final Random random = new Random();
+        final Optional<AbsoluteZekr> zekr = AbsoluteAzkarService.getInstance().randomZekr(random);
+        if (!zekr.isPresent()) {
             return;
         }
-        Platform.runLater(()
-                -> {
+        Platform.runLater(() -> {
             Image image = null;
-            if (new Random().nextInt(999) % 2 == 0) {
+            if (random.nextInt(999) % 2 == 0) {
                 image = new Image("/com/bayoumi/images/Kaaba.png");
             }
             try {
-                Notification.create(new NotificationContent(AbsoluteZekr.absoluteZekrObservableList.get(
-                                new Random().nextInt(AbsoluteZekr.absoluteZekrObservableList.size())).getText(),
-                                image),
+                Notification.create(new NotificationContent(zekr.get().getText(), image),
                         azkarSettings.getAzkarDuration(),
                         notificationSettings.getPosition(),
                         null,

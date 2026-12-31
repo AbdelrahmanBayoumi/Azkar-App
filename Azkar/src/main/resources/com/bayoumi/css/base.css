@@ -843,3 +843,11 @@ ProgressIndicator .spinner {
     -fx-text-fill: -fx-primary-text;
     -fx-opacity: 0.72;
 }
+
+.status-error {
+    -fx-text-fill: -fx-red;
+}
+
+.status-success {
+    -fx-text-fill: -fx-green;
+}

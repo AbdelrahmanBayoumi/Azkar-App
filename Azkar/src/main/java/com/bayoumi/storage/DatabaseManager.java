@@ -43,6 +43,15 @@ public class DatabaseManager {
         return databaseManager;
     }
 
+    public static synchronized void closeIfInitialized() {
+        if (databaseManager == null || databaseManager.con == null) {
+            return;
+        }
+        Connection connection = databaseManager.con;
+        databaseManager.con = null;
+        SqliteTransaction.closeQuietly(connection, DatabaseManager.class.getName() + ".closeIfInitialized()");
+    }
+
     public boolean init() {
         try {
             Flyway.configure()

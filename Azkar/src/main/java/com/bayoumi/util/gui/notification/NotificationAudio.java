@@ -1,4 +1,4 @@
-package com.bayoumi.util.gui.notfication;
+package com.bayoumi.util.gui.notification;
 
 import com.bayoumi.util.Constants;
 import com.bayoumi.util.Logger;

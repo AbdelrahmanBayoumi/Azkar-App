@@ -188,10 +188,11 @@
                   </HBox>
                   <HBox alignment="CENTER_RIGHT">
                      <children>
-                        <Label fx:id="statusLabel" maxWidth="1.7976931348623157E308" style="-fx-text-fill: green;" text="جاري التحميل..." wrapText="true" HBox.hgrow="ALWAYS">
+                        <Label fx:id="statusLabel" maxWidth="1.7976931348623157E308" text="جاري التحميل..." wrapText="true" HBox.hgrow="ALWAYS">
                            <styleClass>
                               <String fx:value="font-text-bold" />
                               <String fx:value="_16" />
+                              <String fx:value="status-success" />
                            </styleClass>
                         </Label>
                         <JFXButton fx:id="autoLocationButton" contentDisplay="LEFT" graphicTextGap="10.0" onAction="#getAutoLocation" text="تحديد تلقائي للمكان">

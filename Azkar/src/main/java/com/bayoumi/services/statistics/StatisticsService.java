@@ -45,10 +45,24 @@ public class StatisticsService {
         executor.submit(() -> store.increment(key));
     }
 
+    public static synchronized void shutdownIfInitialized() {
+        if (instance != null) {
+            instance.shutdown();
+        }
+    }
+
     /**
      * Shuts down the internal executor service. Call on application exit if desired.
      */
     public void shutdown() {
         executor.shutdown();
+        try {
+            if (!executor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException ex) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 }

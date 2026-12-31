@@ -65,6 +65,7 @@ public class Launcher extends Application {
     @Override
     public void init() {
         startTime = System.currentTimeMillis();
+        Runtime.getRuntime().addShutdownHook(new Thread(Utility::shutdownResources, "Azkar-ShutdownHook"));
         // if anything in loading goes wrong => terminate the program
         workFine.addListener((observable, oldValue, newValue) -> {
             if (!newValue) {
@@ -114,12 +115,6 @@ public class Launcher extends Application {
             }
             incrementPreloader();
 
-            // --- load Homepage FXML ---
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
-            scene = new Scene(loader.load());
-            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
-            homeController = loader.getController();
-            incrementPreloader();
             // --- initialize Sentry for error tracking ---
             try {
                 SentryUtil.init();
@@ -143,7 +138,7 @@ public class Launcher extends Application {
      * the ProgressBar by 10%
      */
     private void incrementPreloader() {
-        preloaderProgress += 0.1;
+        preloaderProgress = Math.min(1.0, preloaderProgress + (1.0 / 9.0));
         LauncherImpl.notifyPreloader(this, new Preloader.ProgressNotification(preloaderProgress));
     }
 
@@ -192,6 +187,18 @@ public class Launcher extends Application {
     }
 
     public void start(Stage primaryStage) throws Exception {
+        // Load Homepage FXML/Scene on the JavaFX Application Thread (required by JavaFX 8 lifecycle).
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(Locations.Home.toString()));
+            scene = new Scene(loader.load());
+            scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
+            homeController = loader.getController();
+        } catch (Exception ex) {
+            Logger.error(ex.getLocalizedMessage(), ex, getClass().getName() + ".start() => load Home.fxml");
+            workFine.setValue(false);
+            return;
+        }
+
         handleLocationDBError();
         // initialize tray icon
         TrayUtil.init(primaryStage);

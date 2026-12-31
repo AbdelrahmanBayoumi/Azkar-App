@@ -9,9 +9,11 @@ import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.util.Logger;
 import javafx.util.StringConverter;
 
-import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Observable;
 
 public class PrayerTimeSettings extends Observable {
@@ -66,6 +68,45 @@ public class PrayerTimeSettings extends Observable {
         // fire change event to all listeners to update their values
         setChanged();
         notifyObservers();
+    }
+
+    /**
+     * Atomically persists location mode, manual flag, optional country/city, and coordinates.
+     * In-memory fields are updated only after the database transaction commits.
+     */
+    public void saveLocation(LocationSelectionMode mode, String country, String city,
+                             double latitude, double longitude) throws SQLException {
+        if (!Double.isFinite(latitude) || !Double.isFinite(longitude)) {
+            throw new IllegalArgumentException("Coordinates must be finite numbers");
+        }
+        final LocationSelectionMode resolvedMode = mode != null ? mode : LocationSelectionMode.CITY_LIST;
+        final boolean manualFlag = resolvedMode.isManualFlag();
+
+        final Map<PreferencesType, String> updates = new EnumMap<>(PreferencesType.class);
+        updates.put(PreferencesType.LOCATION_SELECTION_MODE, resolvedMode.name());
+        updates.put(PreferencesType.IS_MANUAL_LOCATION_SELECTED, String.valueOf(manualFlag));
+        if (country != null) {
+            updates.put(PreferencesType.COUNTRY, country);
+        }
+        if (city != null) {
+            updates.put(PreferencesType.CITY, city);
+        }
+        updates.put(PreferencesType.LATITUDE, String.valueOf(latitude));
+        updates.put(PreferencesType.LONGITUDE, String.valueOf(longitude));
+
+        Preferences.getInstance().setAllOrThrow(updates);
+
+        this.locationSelectionMode = resolvedMode;
+        this.isManualLocationSelected = manualFlag;
+        if (country != null) {
+            this.country = country;
+        }
+        if (city != null) {
+            this.city = city;
+        }
+        this.latitude = latitude;
+        this.longitude = longitude;
+        handleNotifyObservers();
     }
 
     public String getCountry() {

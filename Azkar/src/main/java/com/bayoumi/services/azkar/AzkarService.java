@@ -6,16 +6,17 @@ import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.EditablePeriodTimerTask;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
-import com.bayoumi.util.gui.notfication.Notification;
-import com.bayoumi.util.gui.notfication.NotificationAudio;
-import com.bayoumi.util.gui.notfication.NotificationContent;
-import com.bayoumi.util.gui.notfication.NotificationOwnerManager;
+import com.bayoumi.util.gui.notification.Notification;
+import com.bayoumi.util.gui.notification.NotificationAudio;
+import com.bayoumi.util.gui.notification.NotificationContent;
+import com.bayoumi.util.gui.notification.NotificationOwnerManager;
 import javafx.application.Platform;
+
+import java.util.Optional;
 
 public class AzkarService {
 
     private static EditablePeriodTimerTask absoluteAzkarTask;
-    private static int currentZekrIndex = 0;
 
     public static void stopService() {
         if (AzkarService.absoluteAzkarTask != null) {
@@ -32,30 +33,21 @@ public class AzkarService {
     public static void init(AzkarPeriodsController azkarPeriodsController) {
         Platform.runLater(NotificationOwnerManager::init);
         azkarPeriodsController.setFrequencyLabel();
-        absoluteAzkarTask = null;
-        absoluteAzkarTask = new EditablePeriodTimerTask(()
-                -> {
-            if (AbsoluteZekr.absoluteZekrObservableList.isEmpty()) {
+        absoluteAzkarTask = new EditablePeriodTimerTask(() -> {
+            final Optional<AbsoluteZekr> next = AbsoluteAzkarService.getInstance().nextZekr();
+            if (!next.isPresent()) {
                 return;
             }
-
-            AbsoluteZekr currentZekr;
-            if (currentZekrIndex >= 0 && currentZekrIndex < AbsoluteZekr.absoluteZekrObservableList.size()) {
-                currentZekr = AbsoluteZekr.absoluteZekrObservableList.get(currentZekrIndex);
-            } else {
-                currentZekr = AbsoluteZekr.absoluteZekrObservableList.get(0); // Fallback to the first item
-            }
             StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_SHOWN);
-
-            Platform.runLater(()
-                    -> Notification.create(new NotificationContent(currentZekr.getText(), null),
+            final String zekrText = next.get().getText();
+            Platform.runLater(() -> Notification.create(
+                    new NotificationContent(zekrText, null),
                     Settings.getInstance().getAzkarSettings().getAzkarDuration(),
                     Settings.getInstance().getNotificationSettings().getPosition(),
                     () -> StatisticsService.getInstance().increment(StatisticsType.AZKAR_NOTIFICATION_CLICKED),
-                    new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume())));
-            currentZekrIndex = (currentZekrIndex + 1) % AbsoluteZekr.absoluteZekrObservableList.size();
-        },
-                azkarPeriodsController::getPeriod);
+                    new NotificationAudio(Settings.getInstance().getAzkarSettings().getAudioName(), Settings.getInstance().getAzkarSettings().getVolume())
+            ));
+        }, azkarPeriodsController::getPeriod);
         absoluteAzkarTask.updateTimer();
     }
 }

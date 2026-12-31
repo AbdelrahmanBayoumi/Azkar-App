@@ -1,4 +1,4 @@
-package com.bayoumi.util.gui.notfication;
+package com.bayoumi.util.gui.notification;
 
 import com.bayoumi.controllers.notification.NotificationsControlsFXController;
 import com.bayoumi.models.settings.Settings;

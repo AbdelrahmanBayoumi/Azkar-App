@@ -6,11 +6,11 @@ import com.bayoumi.Launcher;
 import com.bayoumi.controllers.azkar.timed.TimedAzkarController;
 import com.bayoumi.controllers.home.periods.AzkarPeriodsController;
 import com.bayoumi.controllers.home.prayertimes.PrayerTimesController;
-import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.azkar.TimedZekrDTO;
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.TimedAzkarService;
+import com.bayoumi.services.azkar.AbsoluteAzkarService;
 import com.bayoumi.services.azkar.AzkarService;
 import com.bayoumi.services.reminders.Reminder;
 import com.bayoumi.services.reminders.ReminderUtil;
@@ -19,15 +19,16 @@ import com.bayoumi.storage.preferences.PreferencesType;
 import com.bayoumi.storage.statistics.StatisticsType;
 import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
 import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.HelperMethods;
 import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.load.Loader;
 import com.bayoumi.util.gui.load.LoaderComponent;
 import com.bayoumi.util.gui.load.Locations;
-import com.bayoumi.util.gui.notfication.Notification;
-import com.bayoumi.util.gui.notfication.NotificationAudio;
-import com.bayoumi.util.gui.notfication.NotificationContent;
+import com.bayoumi.util.gui.notification.Notification;
+import com.bayoumi.util.gui.notification.NotificationAudio;
+import com.bayoumi.util.gui.notification.NotificationContent;
 import com.bayoumi.util.prayertimes.PrayerTimesUtil;
 import com.bayoumi.util.time.HijriDate;
 import com.bayoumi.util.time.Utilities;
@@ -54,10 +55,12 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class HomeController implements Initializable {
 
     // ==== Helper Objects ====
+    private final AtomicBoolean timedAzkarRecoveryInProgress = new AtomicBoolean(false);
     public Date date;
     private String remainingTime;
     private AzkarPeriodsController azkarPeriodsController;
@@ -103,7 +106,10 @@ public class HomeController implements Initializable {
         }
 
         // if no azkar for notification terminate the program
-        if (!AbsoluteZekr.fetchData()) {
+        try {
+            AbsoluteAzkarService.getInstance().reload();
+        } catch (Exception ex) {
+            Logger.error(null, ex, getClass().getName() + ".initialize() => load absolute azkar");
             Launcher.workFine.setValue(false);
             return;
         }
@@ -221,19 +227,46 @@ public class HomeController implements Initializable {
     }
 
     private void showTimedAzkar(String type) {
+        final int filterType = type.equals("morning") ? 1 : 2;
+        final String locale = settings.getLanguage().getLocale();
         try {
-            List<TimedZekrDTO> timedZekrDTOList;
-            try {
-                timedZekrDTOList = TimedAzkarService.getTimedAzkar(settings.getLanguage().getLocale(), type.equals("morning") ? 1 : 2);
-            } catch (Exception ex) {
-                try {
-                    TimedAzkarService.downloadLatestReleaseFiles();
-                    timedZekrDTOList = TimedAzkarService.getTimedAzkar(settings.getLanguage().getLocale(), type.equals("morning") ? 1 : 2);
-                } catch (Exception e) {
-                    return;
-                }
-            }
+            final List<TimedZekrDTO> timedZekrDTOList = TimedAzkarService.getTimedAzkar(locale, filterType);
+            openTimedAzkarStage(timedZekrDTOList, type);
+        } catch (Exception ex) {
+            recoverAndOpenTimedAzkar(locale, filterType, type);
+        }
+    }
 
+    private void recoverAndOpenTimedAzkar(String locale, int filterType, String type) {
+        if (!timedAzkarRecoveryInProgress.compareAndSet(false, true)) {
+            return;
+        }
+        final boolean submitted = AppExecutors.submitIo(() -> {
+            try {
+                final boolean recovered = TimedAzkarService.downloadLatestReleaseFiles();
+                if (!recovered) {
+                    throw new IllegalStateException("Timed azkar release version unavailable");
+                }
+                final List<TimedZekrDTO> loaded = TimedAzkarService.getTimedAzkar(locale, filterType);
+                Platform.runLater(() -> openTimedAzkarStage(loaded, type));
+            } catch (Exception e) {
+                Logger.error("Timed azkar recovery failed", e, getClass().getName() + ".recoverAndOpenTimedAzkar()");
+                Platform.runLater(() -> BuilderUI.showOkAlert(
+                        javafx.scene.control.Alert.AlertType.ERROR,
+                        Utility.toUTF(bundle.getString("timedAzkarErrorInDownload")),
+                        bundle
+                ));
+            } finally {
+                timedAzkarRecoveryInProgress.set(false);
+            }
+        });
+        if (!submitted) {
+            timedAzkarRecoveryInProgress.set(false);
+        }
+    }
+
+    private void openTimedAzkarStage(List<TimedZekrDTO> timedZekrDTOList, String type) {
+        try {
             final FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource(Locations.TimedAzkar.toString()));
             final Scene scene = new Scene(fxmlLoader.load());
             scene.getStylesheets().setAll(Settings.getInstance().getThemeFilesCSS());
@@ -242,7 +275,7 @@ public class HomeController implements Initializable {
             HelperMethods.ExitKeyCodeCombination(stage.getScene(), stage);
             stage.showAndWait();
         } catch (Exception e) {
-            Logger.error(null, e, getClass().getName() + ".showTimedAzkar()");
+            Logger.error(null, e, getClass().getName() + ".openTimedAzkarStage()");
         }
     }
 
@@ -301,16 +334,16 @@ public class HomeController implements Initializable {
     }
 
     private void initReminders() {
-        ReminderUtil.getInstance().clear();
+        final List<Reminder> reminders = new ArrayList<>();
 
         if (!settings.getPrayerTimeSettings().isPrayersReminderStopped()) {
-            ReminderUtil.getInstance().addAll(getPrayersReminders());
+            reminders.addAll(getPrayersReminders());
         }
 
         if (settings.getAzkarSettings().getMorningAzkarOffset() != 0) {
             Date morningAzkarDate = ((Date) prayerTimesToday.fajr.clone());
             morningAzkarDate.setTime(prayerTimesToday.fajr.getTime() + (settings.getAzkarSettings().getMorningAzkarOffset() * 60000L));
-            ReminderUtil.getInstance().add(new Reminder(morningAzkarDate, () -> Platform.runLater(() ->
+            reminders.add(new Reminder("azkar:morning", morningAzkarDate, () -> Platform.runLater(() ->
             {
                 StatisticsService.getInstance().increment(StatisticsType.MORNING_AZKAR_NOTIFICATION_SHOWN);
                 Notification.create(new NotificationContent("أذكار الصباح",
@@ -327,7 +360,7 @@ public class HomeController implements Initializable {
         if (settings.getAzkarSettings().getNightAzkarOffset() != 0) {
             Date nightAzkarDate = ((Date) prayerTimesToday.asr.clone());
             nightAzkarDate.setTime(prayerTimesToday.asr.getTime() + (settings.getAzkarSettings().getNightAzkarOffset() * 60000L));
-            ReminderUtil.getInstance().add(new Reminder(nightAzkarDate, () -> Platform.runLater(() -> {
+            reminders.add(new Reminder("azkar:night", nightAzkarDate, () -> Platform.runLater(() -> {
                 StatisticsService.getInstance().increment(StatisticsType.NIGHT_AZKAR_NOTIFICATION_SHOWN);
                 Notification.create(new NotificationContent("أذكار المساء",
                                 new Image("/com/bayoumi/images/night_50px.png")),
@@ -340,15 +373,16 @@ public class HomeController implements Initializable {
                         new NotificationAudio(settings.getAzkarSettings().getAudioName(), settings.getAzkarSettings().getVolume()));
             })));
         }
+        ReminderUtil.getInstance().replaceReminders(reminders);
     }
 
     private List<Reminder> getPrayersReminders() {
         final List<Reminder> reminders = new ArrayList<>();
-        reminders.add(new Reminder(prayerTimesToday.fajr, () -> playAdhan("صلاة الفجر")));
-        reminders.add(new Reminder(prayerTimesToday.dhuhr, () -> playAdhan("صلاة الظهر")));
-        reminders.add(new Reminder(prayerTimesToday.asr, () -> playAdhan("صلاة العصر")));
-        reminders.add(new Reminder(prayerTimesToday.maghrib, () -> playAdhan("صلاة المغرب")));
-        reminders.add(new Reminder(prayerTimesToday.isha, () -> playAdhan("صلاة العشاء")));
+        reminders.add(new Reminder("prayer:fajr", prayerTimesToday.fajr, () -> playAdhan("صلاة الفجر")));
+        reminders.add(new Reminder("prayer:dhuhr", prayerTimesToday.dhuhr, () -> playAdhan("صلاة الظهر")));
+        reminders.add(new Reminder("prayer:asr", prayerTimesToday.asr, () -> playAdhan("صلاة العصر")));
+        reminders.add(new Reminder("prayer:maghrib", prayerTimesToday.maghrib, () -> playAdhan("صلاة المغرب")));
+        reminders.add(new Reminder("prayer:isha", prayerTimesToday.isha, () -> playAdhan("صلاة العشاء")));
         return reminders;
     }
 
