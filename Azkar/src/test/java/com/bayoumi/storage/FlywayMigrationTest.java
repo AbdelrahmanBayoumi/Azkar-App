@@ -28,7 +28,7 @@ public class FlywayMigrationTest {
 
         flyway.migrate();
 
-        Assert.assertEquals("15", flyway.info().current().getVersion().getVersion());
+        Assert.assertEquals("16", flyway.info().current().getVersion().getVersion());
         try (Connection connection = DriverManager.getConnection(url)) {
             Assert.assertTrue("program_characteristics must exist", tableExists(connection, "program_characteristics"));
             Assert.assertTrue("preferences must exist", tableExists(connection, "preferences"));
@@ -44,6 +44,26 @@ public class FlywayMigrationTest {
             Assert.assertEquals("60", preference(connection, "morning_azkar_reminder"));
             Assert.assertEquals("60", preference(connection, "night_azkar_reminder"));
             Assert.assertEquals("ar", preference(connection, "language"));
+            assertTypoFixed(connection, "absolute_zekr");
+            assertTypoFixed(connection, "absolute_zekr_default");
+        }
+    }
+
+    private void assertTypoFixed(Connection connection, String tableName) throws SQLException {
+        String oldTypo = "أعوذ بالله من الشيطان من نفحه ونفثه وهمزه";
+        String fixedText = "أعوذ بالله من الشيطان من نفخه ونفثه وهمزه";
+        try (PreparedStatement typoStmt = connection.prepareStatement("SELECT COUNT(*) FROM " + tableName + " WHERE text = ?");
+             PreparedStatement fixedStmt = connection.prepareStatement("SELECT COUNT(*) FROM " + tableName + " WHERE text = ?")) {
+            typoStmt.setString(1, oldTypo);
+            try (ResultSet rs = typoStmt.executeQuery()) {
+                Assert.assertTrue(rs.next());
+                Assert.assertEquals(0, rs.getInt(1));
+            }
+            fixedStmt.setString(1, fixedText);
+            try (ResultSet rs = fixedStmt.executeQuery()) {
+                Assert.assertTrue(rs.next());
+                Assert.assertEquals(1, rs.getInt(1));
+            }
         }
     }
 
