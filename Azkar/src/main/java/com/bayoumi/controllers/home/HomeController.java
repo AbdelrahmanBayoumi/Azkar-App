@@ -6,11 +6,11 @@ import com.bayoumi.Launcher;
 import com.bayoumi.controllers.azkar.timed.TimedAzkarController;
 import com.bayoumi.controllers.home.periods.AzkarPeriodsController;
 import com.bayoumi.controllers.home.prayertimes.PrayerTimesController;
-import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.azkar.TimedZekrDTO;
 import com.bayoumi.models.settings.LanguageBundle;
 import com.bayoumi.models.settings.Settings;
 import com.bayoumi.services.TimedAzkarService;
+import com.bayoumi.services.azkar.AbsoluteAzkarService;
 import com.bayoumi.services.azkar.AzkarService;
 import com.bayoumi.services.reminders.Reminder;
 import com.bayoumi.services.reminders.ReminderUtil;
@@ -106,7 +106,10 @@ public class HomeController implements Initializable {
         }
 
         // if no azkar for notification terminate the program
-        if (!AbsoluteZekr.fetchData()) {
+        try {
+            AbsoluteAzkarService.getInstance().reload();
+        } catch (Exception ex) {
+            Logger.error(null, ex, getClass().getName() + ".initialize() => load absolute azkar");
             Launcher.workFine.setValue(false);
             return;
         }

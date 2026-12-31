@@ -2,6 +2,7 @@ package com.bayoumi.controllers.settings.azkar;
 
 import com.bayoumi.controllers.settings.SettingsInterface;
 import com.bayoumi.models.azkar.AbsoluteZekr;
+import com.bayoumi.services.azkar.AbsoluteAzkarService;
 import com.bayoumi.models.settings.*;
 import com.bayoumi.services.statistics.StatisticsService;
 import com.bayoumi.storage.statistics.StatisticsType;
@@ -408,19 +409,17 @@ public class AzkarSettingsController implements Initializable, SettingsInterface
 
     @FXML
     private void showZekr() {
-        if (AbsoluteZekr.absoluteZekrObservableList.isEmpty()) {
+        final java.util.Optional<AbsoluteZekr> zekr = AbsoluteAzkarService.getInstance().randomZekr(new Random());
+        if (!zekr.isPresent()) {
             return;
         }
-        Platform.runLater(()
-                -> {
+        Platform.runLater(() -> {
             Image image = null;
             if (new Random().nextInt(999) % 2 == 0) {
                 image = new Image("/com/bayoumi/images/Kaaba.png");
             }
             try {
-                Notification.create(new NotificationContent(AbsoluteZekr.absoluteZekrObservableList.get(
-                                new Random().nextInt(AbsoluteZekr.absoluteZekrObservableList.size())).getText(),
-                                image),
+                Notification.create(new NotificationContent(zekr.get().getText(), image),
                         azkarSettings.getAzkarDuration(),
                         notificationSettings.getPosition(),
                         null,

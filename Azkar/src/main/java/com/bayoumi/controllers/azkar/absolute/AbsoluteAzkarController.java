@@ -2,7 +2,11 @@ package com.bayoumi.controllers.azkar.absolute;
 
 import com.bayoumi.models.azkar.AbsoluteZekr;
 import com.bayoumi.models.settings.LanguageBundle;
+import com.bayoumi.services.azkar.AbsoluteAzkarService;
+import com.bayoumi.util.Logger;
 import com.bayoumi.util.Utility;
+import com.bayoumi.util.concurrent.AppExecutors;
+import com.bayoumi.util.gui.BuilderUI;
 import com.bayoumi.util.gui.PopOverUtil;
 import com.bayoumi.util.gui.button.TableViewButton;
 import com.jfoenix.controls.JFXButton;
@@ -10,21 +14,43 @@ import com.jfoenix.controls.JFXTextField;
 import com.jfoenix.controls.JFXTreeTableView;
 import com.jfoenix.controls.RecursiveTreeItem;
 import com.jfoenix.controls.datamodels.treetable.RecursiveTreeObject;
+import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon;
+import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.NodeOrientation;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.cell.TreeItemPropertyValueFactory;
 import javafx.scene.layout.VBox;
 
 import java.net.URL;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 public class AbsoluteAzkarController implements Initializable {
+
+    @FunctionalInterface
+    private interface SqlMutation {
+        void run() throws SQLException;
+    }
+
+    private final AbsoluteAzkarService azkarService = AbsoluteAzkarService.getInstance();
+    private final ObservableList<AbsoluteZekrRow> rows = FXCollections.observableArrayList();
+    private final BooleanProperty mutationInProgress = new SimpleBooleanProperty(false);
+
     @FXML
     private VBox root;
     @FXML
@@ -34,13 +60,13 @@ public class AbsoluteAzkarController implements Initializable {
     @FXML
     private JFXTextField newZekr;
     @FXML
-    private JFXTreeTableView<AbsoluteZekr> azkarTable;
+    private JFXTreeTableView<AbsoluteZekrRow> azkarTable;
     @FXML
-    private TreeTableColumn<AbsoluteZekr, String> zekrCol;
+    private TreeTableColumn<AbsoluteZekrRow, String> zekrCol;
     @FXML
-    private TreeTableColumn<AbsoluteZekr, TableViewButton> editCol;
+    private TreeTableColumn<AbsoluteZekrRow, Void> editCol;
     @FXML
-    private TreeTableColumn<AbsoluteZekr, TableViewButton> deleteCol;
+    private TreeTableColumn<AbsoluteZekrRow, Void> deleteCol;
 
     public void updateBundle(ResourceBundle bundle) {
         returnToDefaultBTN.setText(Utility.toUTF(bundle.getString("retrieveDefaultAzkar")));
@@ -55,24 +81,21 @@ public class AbsoluteAzkarController implements Initializable {
         root.setNodeOrientation(NodeOrientation.valueOf(Utility.toUTF(bundle.getString("dir"))));
     }
 
-
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         updateBundle(LanguageBundle.getInstance().getResourceBundle());
         tableConfiguration();
-        AbsoluteZekr.fetchData();
+        refreshFromService();
         setupExpandOnHover(returnToDefaultBTN);
         bindControls();
     }
 
     private void bindControls() {
-        BooleanBinding deleteDisabled = Bindings.isEmpty(AbsoluteZekr.absoluteZekrObservableList)
-                .or(AbsoluteZekr.deleteAllInProgressProperty());
+        BooleanBinding deleteDisabled = Bindings.isEmpty(rows).or(mutationInProgress);
         deleteAllBTN.disableProperty().bind(deleteDisabled);
-        returnToDefaultBTN.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
-        addButton.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
-        azkarTable.disableProperty().bind(AbsoluteZekr.deleteAllInProgressProperty());
-        // Unbind from static observables when window closes to avoid retaining closed UI trees
+        returnToDefaultBTN.disableProperty().bind(mutationInProgress);
+        addButton.disableProperty().bind(mutationInProgress);
+        azkarTable.disableProperty().bind(mutationInProgress);
         root.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene == null) {
                 return;
@@ -100,30 +123,139 @@ public class AbsoluteAzkarController implements Initializable {
 
     private void tableConfiguration() {
         zekrCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("text"));
-        editCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("edit"));
-        deleteCol.setCellValueFactory(new TreeItemPropertyValueFactory<>("delete"));
-        azkarTable.setRoot(new RecursiveTreeItem<>(AbsoluteZekr.absoluteZekrObservableList, RecursiveTreeObject::getChildren));
+        editCol.setCellFactory(col -> createActionCell(FontAwesomeIcon.EDIT, this::editRow));
+        deleteCol.setCellFactory(col -> createActionCell(FontAwesomeIcon.TRASH, this::deleteRow));
+        azkarTable.setRoot(new RecursiveTreeItem<>(rows, RecursiveTreeObject::getChildren));
         azkarTable.setShowRoot(false);
+    }
+
+    private TreeTableCell<AbsoluteZekrRow, Void> createActionCell(
+            FontAwesomeIcon icon,
+            java.util.function.Consumer<AbsoluteZekrRow> action) {
+        return new TreeTableCell<AbsoluteZekrRow, Void>() {
+            private final TableViewButton button = new TableViewButton("", new FontAwesomeIconView(icon));
+
+            {
+                button.setOnAction(event -> {
+                    AbsoluteZekrRow row = getTreeTableRow() != null ? getTreeTableRow().getItem() : null;
+                    if (row != null) {
+                        action.accept(row);
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty || getTreeTableRow() == null || getTreeTableRow().getItem() == null ? null : button);
+            }
+        };
+    }
+
+    private void refreshFromService() {
+        try {
+            applySnapshot(azkarService.reload());
+        } catch (SQLException ex) {
+            Logger.error(null, ex, getClass().getName() + ".refreshFromService()");
+        }
+    }
+
+    private void applySnapshot(List<AbsoluteZekr> snapshot) {
+        final List<AbsoluteZekrRow> updated = new ArrayList<>(snapshot.size());
+        for (AbsoluteZekr zekr : snapshot) {
+            updated.add(new AbsoluteZekrRow(zekr));
+        }
+        rows.setAll(updated);
+    }
+
+    private void editRow(AbsoluteZekrRow row) {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        final String newValue = BuilderUI.showEditTextField(Utility.toUTF(bundle.getString("zekr")), row.getText());
+        if (newValue.isEmpty()) {
+            return;
+        }
+        try {
+            azkarService.update(row.getId(), newValue);
+            refreshFromService();
+        } catch (SQLException ex) {
+            Logger.error(null, ex, getClass().getName() + ".editRow(id: " + row.getId() + ")");
+        }
+    }
+
+    private void deleteRow(AbsoluteZekrRow row) {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        final String prompt = Utility.toUTF(bundle.getString("delete")) + " " +
+                Utility.toUTF(bundle.getString("zekr")) + " " + Utility.toUTF(bundle.getString("questionMark"));
+        if (!BuilderUI.showConfirmAlert(true, prompt)) {
+            return;
+        }
+        try {
+            azkarService.delete(row.getId());
+            refreshFromService();
+        } catch (SQLException ex) {
+            Logger.error(null, ex, getClass().getName() + ".deleteRow(id: " + row.getId() + ")");
+        }
+    }
+
+    private void runConfirmedMutation(String confirmKey, String errorKey, SqlMutation mutation, String logContext) {
+        final ResourceBundle bundle = LanguageBundle.getInstance().getResourceBundle();
+        if (mutationInProgress.get() || !BuilderUI.showConfirmAlert(true, Utility.toUTF(bundle.getString(confirmKey)))) {
+            return;
+        }
+        mutationInProgress.set(true);
+        final boolean submitted = AppExecutors.submitIo(() -> {
+            try {
+                mutation.run();
+                final List<AbsoluteZekr> updated = azkarService.reload();
+                Platform.runLater(() -> applySnapshot(updated));
+            } catch (Exception ex) {
+                Logger.error(null, ex, logContext);
+                Platform.runLater(() -> BuilderUI.showOkAlert(
+                        Alert.AlertType.ERROR,
+                        Utility.toUTF(bundle.getString(errorKey)),
+                        LanguageBundle.getInstance().getResourceBundle()
+                ));
+            } finally {
+                Platform.runLater(() -> mutationInProgress.set(false));
+            }
+        });
+        if (!submitted) {
+            mutationInProgress.set(false);
+        }
     }
 
     @FXML
     private void newZekrAddAction() {
-        if (!newZekr.getText().trim().isEmpty()) {
-            AbsoluteZekr zekr = new AbsoluteZekr(0, newZekr.getText().trim());
-            zekr.insert();
-            AbsoluteZekr.fetchData();
+        final String trimmed = newZekr.getText().trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        try {
+            azkarService.add(trimmed);
+            refreshFromService();
             newZekr.setText("");
+        } catch (SQLException ex) {
+            Logger.error(null, ex, getClass().getName() + ".newZekrAddAction()");
         }
     }
 
-
     @FXML
     private void returnToDefault() {
-        AbsoluteZekr.returnDefault();
+        runConfirmedMutation(
+                "retrieveDefaultAzkarWarning",
+                "retrieveDefaultAzkarError",
+                azkarService::restoreDefaults,
+                getClass().getName() + ".returnToDefault()"
+        );
     }
 
     @FXML
     private void deleteAll() {
-        AbsoluteZekr.deleteAll();
+        runConfirmedMutation(
+                "deleteAllAzkarWarning",
+                "deleteAllAzkarError",
+                azkarService::deleteAll,
+                getClass().getName() + ".deleteAll()"
+        );
     }
 }
