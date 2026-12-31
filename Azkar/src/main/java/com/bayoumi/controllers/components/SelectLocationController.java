@@ -39,8 +39,8 @@ import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class SelectLocationController implements Initializable {
-    private static final String ERROR_TEXT_STYLE = "-fx-text-fill: -fx-red;";
-    private static final String SUCCESS_TEXT_STYLE = "-fx-text-fill: -fx-green;";
+    private static final String ERROR_STYLE_CLASS = "status-error";
+    private static final String SUCCESS_STYLE_CLASS = "status-success";
 
     private PrayerTimeSettings prayerTimeSettings;
     private ResourceBundle bundle;
@@ -379,7 +379,7 @@ public class SelectLocationController implements Initializable {
         setAutoControlsDisabled(true);
         statusLabel.setVisible(true);
         statusLabel.setText(Utility.toUTF(bundle.getString("loading")) + "...");
-        statusLabel.setStyle("-fx-text-fill: -fx-green;");
+        applyStatusClass(statusLabel, SUCCESS_STYLE_CLASS);
         final boolean submitted = AppExecutors.submitIo(() -> {
             try {
                 City city = LocationService.getCity(IpChecker.getIp());
@@ -409,7 +409,7 @@ public class SelectLocationController implements Initializable {
                     }
                     statusLabel.setVisible(true);
                     statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
-                    statusLabel.setStyle("-fx-text-fill: -fx-red;");
+                    applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
                 });
             } finally {
                 Platform.runLater(() -> {
@@ -730,7 +730,7 @@ public class SelectLocationController implements Initializable {
             Logger.error("Failed to save auto location", ex, getClass().getName() + ".onAutoLocationUpdate()");
             statusLabel.setVisible(true);
             statusLabel.setText(Utility.toUTF(bundle.getString("autoSelectionError")));
-            statusLabel.setStyle("-fx-text-fill: -fx-red;");
+            applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
         }
     }
 
@@ -754,7 +754,7 @@ public class SelectLocationController implements Initializable {
                     return true;
                 }
                 statusLabel.setText(Utility.toUTF(bundle.getString("location.cityList.selectFirst")));
-                statusLabel.setStyle(ERROR_TEXT_STYLE);
+                applyStatusClass(statusLabel, ERROR_STYLE_CLASS);
                 statusLabel.setVisible(true);
                 return false;
             case CITY_LIST:
@@ -783,38 +783,43 @@ public class SelectLocationController implements Initializable {
         }
     }
 
+    private void applyStatusClass(Label label, String styleClass) {
+        label.getStyleClass().removeAll(ERROR_STYLE_CLASS, SUCCESS_STYLE_CLASS);
+        label.getStyleClass().add(styleClass);
+    }
+
     private void showSearchError(String text) {
-        showSearchStatus(text, ERROR_TEXT_STYLE);
+        showSearchStatus(text, ERROR_STYLE_CLASS);
     }
 
     private void showSearchSuccess(String text) {
-        showSearchStatus(text, SUCCESS_TEXT_STYLE);
+        showSearchStatus(text, SUCCESS_STYLE_CLASS);
     }
 
-    private void showSearchStatus(String text, String style) {
+    private void showSearchStatus(String text, String styleClass) {
         searchStatusLabel.setText(text);
-        searchStatusLabel.setStyle(style);
+        applyStatusClass(searchStatusLabel, styleClass);
         searchStatusLabel.setManaged(true);
         searchStatusLabel.setVisible(true);
     }
 
     private void showCoordinatesError(String text) {
-        showCoordinatesStatus(text, ERROR_TEXT_STYLE);
+        showCoordinatesStatus(text, ERROR_STYLE_CLASS);
     }
 
     private void showCoordinatesSuccess(String text) {
-        showCoordinatesStatus(text, SUCCESS_TEXT_STYLE);
+        showCoordinatesStatus(text, SUCCESS_STYLE_CLASS);
     }
 
-    private void showCoordinatesStatus(String text, String style) {
+    private void showCoordinatesStatus(String text, String styleClass) {
         coordinatesStatusLabel.setText(text);
-        coordinatesStatusLabel.setStyle(style);
+        applyStatusClass(coordinatesStatusLabel, styleClass);
         coordinatesStatusLabel.setVisible(true);
     }
 
     private void showManualError(String text) {
         manualStatusLabel.setText(text);
-        manualStatusLabel.setStyle(ERROR_TEXT_STYLE);
+        applyStatusClass(manualStatusLabel, ERROR_STYLE_CLASS);
         manualStatusLabel.setVisible(true);
         manualStatusLabel.setManaged(true);
     }
